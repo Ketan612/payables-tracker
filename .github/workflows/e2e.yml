@@ -2,7 +2,6 @@ name: Payables Tracker E2E
 
 on:
   push:
-    branches: ["**"]
     branches-ignore: ["main"]
   pull_request:
     branches: [main]
