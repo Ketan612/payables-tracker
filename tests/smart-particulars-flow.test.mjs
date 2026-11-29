@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
-const [edge, cashbook, cashbookHtml, captureHtml, captureJs, reviewHtml, reviewJs, dailyGuide, migration] = await Promise.all([
+const [edge, cashbook, cashbookHtml, captureHtml, captureJs, reviewHtml, reviewJs, dailyGuide, migration, atomicMigration, particularsMigration] = await Promise.all([
   read("../supabase/functions/sms-capture/index.ts"),
   read("../cashbook.js"),
   read("../cashbook.html"),
@@ -13,6 +13,8 @@ const [edge, cashbook, cashbookHtml, captureHtml, captureJs, reviewHtml, reviewJ
   read("../sms-review.js"),
   read("../docs/iphone-daily-particulars-setup.md"),
   read("../supabase/migrations/20261127075144_cashbook_smart_particulars.sql"),
+  read("../supabase/migrations/20261129000100_particulars_provenance.sql"),
+  read("../supabase/migrations/20261128000100_particulars_learning_controls.sql"),
 ]);
 
 test("capture response returns merchant suggestions and a stable inbox id", () => {
@@ -21,12 +23,12 @@ test("capture response returns merchant suggestions and a stable inbox id", () =
   assert.match(edge, /buildParticularSuggestions\(savedParticulars\)/);
 });
 
-test("the iPhone particulars endpoint is token-scoped and updates the inbox and Cash Book", () => {
-  assert.match(edge, /if\(path==="particulars"\)/);
-  assert.match(edge, /eq\("user_id",userId\)/);
-  assert.match(edge, /user_particulars:particulars/);
-  assert.match(edge, /from\("cash_movements"\)\.update\(\{particulars\}\)/);
-  assert.match(edge, /from\("cashbook_merchant_particulars"\)/);
+test("manual particulars save is token-scoped, owner-scoped and protected against overwrites", () => {
+  assert.match(edge, /\.eq\("token_hash",await sha\(bearer\)\)\.eq\("is_active",true\)/);
+  assert.match(edge, /\.select\("id,user_id,description,particulars"\)\.eq\("id",movementId\)\.eq\("user_id",userId\)/);
+  assert.match(edge, /Particulars are already saved\. Existing value was preserved\./);
+  assert.match(edge, /db\.rpc\("save_cashbook_particulars"/);
+  assert.match(edge, /p_user_id:userId,p_movement_id:movementId,p_particulars:particulars/);
 });
 
 test("manual review approval carries selected particulars into the ledger", () => {
@@ -42,14 +44,17 @@ test("Cash Book displays and edits particulars separately from the raw descripti
   assert.match(cashbookHtml, /id="particulars"/);
 });
 
-test("iPhone instructions use a daily review instead of per-SMS prompts", () => {
+test("iPhone guide uses a separate daily, immediate per-item review flow", () => {
   assert.match(dailyGuide, /Time of Day/);
   assert.match(dailyGuide, /pending-particulars/);
   assert.match(dailyGuide, /suggested_particulars/);
   assert.match(dailyGuide, /Skip for now/);
   assert.match(dailyGuide, /particulars-batch/);
-  assert.match(dailyGuide, /BatchItems/);
+  assert.match(dailyGuide, /No records to review/);
+  assert.match(dailyGuide, /Each successful item is saved before the next item is processed/);
+  assert.doesNotMatch(dailyGuide, /BatchItems/);
 });
+
 test("merchant memory has RLS and authenticated Data API grants", () => {
   assert.match(migration, /enable row level security/i);
   assert.match(migration, /using \(\(select auth\.uid\(\)\) = user_id\)/i);
@@ -57,33 +62,31 @@ test("merchant memory has RLS and authenticated Data API grants", () => {
   assert.match(migration, /grant all on public\.cashbook_merchant_particulars to service_role/i);
 });
 
-
-test("daily pending endpoint returns only unlabeled review and posted records", () => {
+test("daily pending queue reads only the user's Cash Book rows with blank particulars", () => {
   assert.match(edge, /if\(path==="pending-particulars"\)/);
-  assert.match(edge, /\.in\("status",\["needs_review","posted"\]\)/);
-  assert.match(edge, /\.is\("user_particulars",null\)/);
-  assert.match(edge, /alreadySet/);
+  assert.match(edge, /from\("cash_movements"\)/);
+  assert.match(edge, /\.eq\("user_id",userId\)\.or\("particulars\.is\.null,particulars\.eq\."\)/);
   assert.match(edge, /suggested_particulars:buildParticularSuggestions/);
+  assert.match(edge, /auto_assigned:autoAssigned,confidence/);
+  assert.doesNotMatch(edge, /\.is\("user_particulars",null\)/);
 });
 
-test("batch endpoint validates bounded batches and reports per-item outcomes", () => {
+test("batch endpoint validates bounded input and retains inbox IDs while saving by movement ID", () => {
   assert.match(edge, /if\(path==="particulars-batch"\)/);
   assert.ok(edge.includes("items.length>100"));
-  assert.ok(edge.includes("await saveParticulars(inboxId"));
+  assert.ok(edge.includes("saveParticulars(String(item?.movement_id||\"\").trim()"));
+  assert.ok(edge.includes("results.push({inbox_id:inboxId,...saved})"));
   assert.ok(edge.includes("succeeded,failed:results.length-succeeded,results"));
 });
 
-test("daily iPhone Shortcut fetches a queue and submits one batch after selection", () => {
-  assert.match(dailyGuide, /Time of Day/);
-  assert.match(dailyGuide, /pending-particulars/);
-  assert.match(dailyGuide, /BatchItems/);
-  assert.match(dailyGuide, /particulars-batch/);
-  assert.match(dailyGuide, /After the repeat/);
-});
-
-test("batch result retains inbox IDs for retry and Cash Book updates precede inbox completion", () => {
-  assert.match(edge, /results\.push\(\{inbox_id:inboxId,\.\.\.saved\}\)/);
-  assert.ok(edge.indexOf('from("cash_movements").update({particulars})') < edge.indexOf('from("sms_capture_inbox").update({user_particulars:particulars})'));
+test("Cash Book and linked posted SMS particulars are updated atomically without overwrite", () => {
+  assert.match(edge, /db\.rpc\("save_cashbook_particulars"/);
+  assert.match(atomicMigration, /for update/i);
+  assert.match(atomicMigration, /nullif\(btrim\(v_current\), ''\) is not null/i);
+  assert.match(atomicMigration, /update public\.cash_movements/i);
+  assert.match(atomicMigration, /update public\.sms_capture_inbox/i);
+  assert.match(atomicMigration, /status = 'posted'/i);
+  assert.match(atomicMigration, /nullif\(btrim\(user_particulars\), ''\) is null/i);
 });
 
 test("SMS Admin is setup-only and Cash Book links to both SMS destinations", () => {
@@ -94,6 +97,7 @@ test("SMS Admin is setup-only and Cash Book links to both SMS destinations", () 
   assert.match(cashbookHtml, /href="sms-capture\.html"/);
   assert.match(cashbookHtml, /href="sms-review\.html"/);
 });
+
 test("SMS Review owns the pending-message workflow and keeps posting safeguards", () => {
   assert.match(reviewHtml, /id="inbox"/);
   assert.match(reviewHtml, /id="clearReviewInbox"/);
@@ -105,12 +109,10 @@ test("SMS Review owns the pending-message workflow and keeps posting safeguards"
   assert.match(reviewJs, /Do not retry/);
 });
 
-
-const [particularsManager, particularsManagerJs, cashbookManagerHtml, particularsMigration] = await Promise.all([
+const [particularsManager, particularsManagerJs, cashbookManagerHtml] = await Promise.all([
   read("../particulars-manager.html"),
   read("../particulars-manager.js"),
   read("../cashbook.html"),
-  read("../supabase/migrations/20261128000100_particulars_learning_controls.sql"),
 ]);
 
 test("particulars manager supports editing, disabling and deleting merchant defaults", () => {
@@ -128,13 +130,13 @@ test("reviewed transactions remain editable and explicit edits can be learned", 
   assert.match(cashbook, /particulars_reviewed_at:new Date\(\)\.toISOString\(\)/);
 });
 
-test("daily assignment uses confirmed history only and requires repeated high confidence", () => {
+test("automatic assignment uses confirmed history, repeated high confidence and automatic provenance", () => {
   assert.match(edge, /confirmed_count/);
   assert.match(edge, /Number\(best\.confirmed_count\)>=2/);
   assert.match(edge, /confidence>=0\.8/);
-  assert.match(edge, /particulars_source:"automatic"/);
-  assert.match(edge, /\.is\("particulars",null\)/);
-  assert.match(edge, /\.is\("user_particulars",null\)/);
+  assert.match(edge, /p_source:"automatic",p_confidence:confidence/);
+  assert.match(edge, /\.or\("particulars\.is\.null,particulars\.eq\."\)/);
+  assert.doesNotMatch(edge, /p_source:"manual"/);
 });
 
 test("particulars provenance and merchant-manager controls are protected by constraints", () => {
@@ -142,4 +144,8 @@ test("particulars provenance and merchant-manager controls are protected by cons
   assert.match(particularsMigration, /particulars_confidence/);
   assert.match(particularsMigration, /is_active/);
   assert.match(particularsMigration, /confirmed_count/);
+  assert.match(atomicMigration, /p_source text default 'manual'/);
+  assert.match(atomicMigration, /p_confidence numeric default null/);
+  assert.match(atomicMigration, /particulars_source = p_source/);
+  assert.match(atomicMigration, /particulars_confidence = p_confidence/);
 });

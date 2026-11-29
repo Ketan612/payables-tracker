@@ -100,7 +100,7 @@ Deno.serve(async req=>{
     if(best&&Number(best.confirmed_count)>=2&&confidence>=0.8){
      const label=String(best.particulars||"").trim();
      const {data:updated,error:updateError}=await db.rpc("save_cashbook_particulars",{
-      p_user_id:userId,p_movement_id:movement.id,p_particulars:label
+      p_user_id:userId,p_movement_id:movement.id,p_particulars:label,p_source:"automatic",p_confidence:confidence
      });
      if(!updateError&&updated?.ok)autoAssigned=label;
     }
