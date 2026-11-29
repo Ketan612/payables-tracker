@@ -19,7 +19,8 @@ In Apple Shortcuts, create a shortcut named **Payables Tracker — Daily Particu
 
 7. Get these values from **Repeat Item** using **Get Dictionary Value**: `account_name`, `merchant`, `amount`, `date`, `direction`, `movement_type`, and `suggested_particulars`.
 8. Add **Show Alert** to display the transaction details only, including the account, for example:
-   - Account: [account_name]\n   - Merchant: [merchant]
+   - Account: [account_name] 
+   - Merchant: [merchant]
    - Amount: ₹[amount]
    - Date: [date]
    - Direction: [direction]
