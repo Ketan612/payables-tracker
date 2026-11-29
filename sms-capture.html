@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SMS Capture Settings</title><link rel="stylesheet" href="sms-capture.css?v=reminder-mobile-20261119"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="./session-policy.js?v=mobile-session-20261127b"></script>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SMS Capture Settings</title><link rel="stylesheet" href="sms-capture.css?v=iphone-setup-layout-20261129"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="./session-policy.js?v=mobile-session-20261127b"></script>
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./icons/payables-tracker.svg" type="image/svg+xml">
   <meta name="theme-color" content="#101827">
@@ -6,11 +6,11 @@
 <h2>Set up iPhone SMS capture</h2>
 <p class="muted">One-time setup for a new iPhone. Your existing automatic SMS capture keeps working; the daily particulars review is a separate shortcut.</p>
 <ol class="setup-steps">
-<li><b>Generate your private token</b><span>Tap Generate new token below, then copy it. Never share it or include it in a screenshot.</span></li>
-<li><b>Run Save File once</b><span>Open the supplied Save File Shortcut, enter your token when prompted, and let it create the Payables Tracker folder and save the token. No manual folder creation is needed.</span></li>
-<li><b>Set up Capture Financial Messages</b><span>Open the supplied capture Shortcut, keep the Bearer Authorization header and capture request configured, then create a Personal Automation → Message on your iPhone to run it automatically.</span></li>
-<li><b>Map your bank account</b><span>Add the account identifier shown in your bank SMS to the Cash Book account below.</span></li>
-<li><b>Test one transaction SMS</b><span>Send a genuine low-value transaction alert through the automation, then confirm it appears in the SMS inbox or Cash Book.</span></li>
+<li><b>Generate your private token</b><p>Tap Generate new token below, then copy it. Never share it or include it in a screenshot.</p></li>
+<li><b>Run Save File once</b><p>Open the supplied Save File Shortcut, enter your token when prompted, and let it create the Payables Tracker folder and save the token. No manual folder creation is needed.</p></li>
+<li><b>Set up Capture Financial Messages</b><p>Open the supplied capture Shortcut, keep the Bearer Authorization header and capture request configured, then create a Personal Automation → Message on your iPhone to run it automatically.</p></li>
+<li><b>Map your bank account</b><p>Add the account identifier shown in your bank SMS to the Cash Book account below.</p></li>
+<li><b>Test one transaction SMS</b><p>Send a genuine low-value transaction alert through the automation, then confirm it appears in the SMS inbox or Cash Book.</p></li>
 </ol>
 <div class="setup-actions"><a class="setup-link" href="https://www.icloud.com/shortcuts/2116528f970c4895a9d7538440928c12" target="_blank" rel="noopener noreferrer">Add Save File Shortcut</a><a class="setup-link" href="https://www.icloud.com/shortcuts/eb4b4b54c0e949258e21d8a98fca4303" target="_blank" rel="noopener noreferrer">Add Capture Financial Messages Shortcut</a></div>
 <p class="warn"><b>Security:</b> the shared Capture Shortcut uses a placeholder. Replace it with your own private token in the existing Bearer Authorization value; never share your personal token. Create the Message Personal Automation on your iPhone; a website cannot install or enable it for you.</p>
