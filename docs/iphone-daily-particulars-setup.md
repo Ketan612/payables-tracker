@@ -59,7 +59,7 @@ Use the same private capture token generated in Payables Tracker. Keep it privat
 
 - The existing incoming Message automation remains separate and unchanged.
 - Existing particulars must never be overwritten by a later Shortcut run.
-- All Cash Book movement types are included when particulars are blank, including SMS, manual, and settlement entries.
+- Cash Book movements with blank particulars are included when they are posted: SMS-linked movements must have inbox status `posted`; manual and settlement movements without an SMS inbox row remain eligible. SMS-linked movements in any other status (for example `ignored`, `declined`, or `needs_review`) are excluded.
 - Cash Book rows that already have particulars are not part of the pending queue.
 - Each save uses a database transaction: Cash Book particulars and any linked posted SMS inbox particulars are updated atomically; existing values are preserved.
 - The Shortcut can only be installed on your iPhone by creating it in Apple Shortcuts; this guide does not contain or expose your private token.
