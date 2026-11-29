@@ -73,6 +73,9 @@ Deno.serve(async req=>{
    .order("movement_date",{ascending:false}).order("created_at",{ascending:false}).limit(200);
   if(movementError)return json({error:"Could not load pending Cash Book particulars: "+movementError.message},500);
   const movementIds=(movements||[]).map((x:any)=>x.id);
+  const {data:accounts,error:accountError}=await db.from("bank_accounts")
+   .select("id,account_name,account_type").eq("user_id",userId).eq("is_active",true).order("account_name");
+  if(accountError)return json({error:"Could not load bank accounts: "+accountError.message},500);
   let inboxRows:any[]=[];
   if(movementIds.length){
    const {data,error}=await db.from("sms_capture_inbox")
@@ -87,13 +90,32 @@ Deno.serve(async req=>{
    linkedRows.push(row);
    inboxByMovement.set(row.movement_id,linkedRows);
   }
+  const accountById=new Map((accounts||[]).map((account:any)=>[account.id,account]));
+  const eligibleMovements=(movements||[]).filter((movement:any)=>{
+   const linkedRows:any[]=inboxByMovement.get(movement.id)||[];
+   return !linkedRows.length||linkedRows.some((row:any)=>row.status==="posted");
+  });
+  const accountOptions=(accounts||[]).map((account:any)=>({
+   account_id:account.id,account_name:account.account_name,
+   count:eligibleMovements.filter((movement:any)=>movement.account_id===account.id).length
+  })).filter((account:any)=>account.count>0);
+  const selectedAccount=String(body.account_id||"").trim();
+  if(!selectedAccount){
+   return json({ok:true,selection_required:true,accounts:accountOptions,
+    all_count:eligibleMovements.length,
+    count:accountOptions.reduce((total:number,account:any)=>total+account.count,0)});
+  }
+  if(selectedAccount!=="all"&&!(accounts||[]).some((account:any)=>account.id===selectedAccount)){
+   return json({error:"Selected account was not found for this user"},400);
+  }
   const items=[];
-  for(const movement of movements||[]){
+  for(const movement of eligibleMovements){
+   if(selectedAccount!=="all"&&movement.account_id!==selectedAccount)continue;
    const linkedRows:any[]=inboxByMovement.get(movement.id)||[];
    // Cash Book manual/settlement movements have no inbox row and remain eligible.
-   // SMS-linked movements are eligible only after the inbox record is posted.
-   if(linkedRows.length&&!linkedRows.some((row:any)=>row.status==="posted"))continue;
+   // SMS-linked movements were filtered to posted status before account selection.
    const linked:any=linkedRows.find((row:any)=>row.status==="posted")||linkedRows[0]||null;
+   const account:any=accountById.get(movement.account_id);
    const merchant=String(linked?.parsed_description||movement.description||"Unknown transaction").replace(/\s+/g," ").trim().slice(0,100);
    const key=normalizeMerchantKey(isMerchantCandidate(merchant)?merchant:"");
    let saved:string[]=[];
@@ -118,7 +140,9 @@ Deno.serve(async req=>{
    items.push({
     movement_id:movement.id,inbox_id:linked?.id||null,status:linked?.status||"posted",
     movement_type:movement.movement_type,merchant,amount:movement.amount,direction:movement.direction,
-    date:movement.movement_date,account_identifier:linked?.account_identifier||null,
+    date:movement.movement_date,account_id:movement.account_id,
+    account_name:account?.account_name||"Unassigned account",
+    account_identifier:linked?.account_identifier||null,
     internal_reference:linked?.internal_reference||null,description:movement.description,
     auto_assigned:autoAssigned,confidence,suggested_particulars:buildParticularSuggestions(saved)
    });
