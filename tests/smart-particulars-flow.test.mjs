@@ -13,7 +13,7 @@ const [edge, cashbook, cashbookHtml, captureHtml, captureJs, reviewHtml, reviewJ
   read("../sms-review.js"),
   read("../docs/iphone-daily-particulars-setup.md"),
   read("../supabase/migrations/20261127075144_cashbook_smart_particulars.sql"),
-  read("../supabase/migrations/20261128000200_save_cashbook_particulars_atomically.sql"),
+  read("../supabase/migrations/20261129000100_particulars_provenance.sql"),
   read("../supabase/migrations/20261128000100_particulars_learning_controls.sql"),
 ]);
 
