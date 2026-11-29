@@ -19,10 +19,13 @@ test("daily particulars guide covers every Cash Book movement and saves one item
 
 test("daily particulars excludes non-posted SMS inbox movements but keeps standalone Cash Book entries", () => {
   assert.match(capture, /from\("cash_movements"\)[\s\S]*?or\("particulars\.is\.null,particulars\.eq\."\)/);
-  assert.match(capture, /if\(linkedRows\.length&&!linkedRows\.some\(\(row:any\)=>row\.status==="posted"\)\)continue/);
+  assert.match(capture, /return !linkedRows\.length\|\|linkedRows\.some\(\(row:any\)=>row\.status==="posted"\)/);
   assert.match(capture, /linkedRows\.find\(\(row:any\)=>row\.status==="posted"\)/);
   assert.match(capture, /movement_type/);
   assert.match(capture, /movement_id:movement\.id/);
+  assert.match(capture, /selection_required:true/);
+  assert.match(capture, /account_name:account\?\.account_name\|\|"Unassigned account"/);
+  assert.match(capture, /selectedAccount!=="all"&&movement\.account_id!==selectedAccount/);
 });
 
 test("single-item save uses atomic RPC and preserves existing particulars", () => {
