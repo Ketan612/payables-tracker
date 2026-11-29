@@ -46,7 +46,7 @@ In Apple Shortcuts, create a shortcut named **Payables Tracker — Daily Particu
    - JSON field `movement_id`: the value from step 10
    - JSON field `particulars`: the selected or typed description
 15. Get the response dictionary's `ok` value. If true, show **Saved**. If false, show the returned `error` value and leave the item pending for retry. If the request itself fails, show the error and do not mark it complete.
-16. Continue the Repeat with Each. Each successful item is saved before the next item is processed. Do not collect choices for a batch and do not call `particulars-batch`.
+16. Continue the Repeat with Each. Each successful item is saved before the next item is processed. Do not collect choices for a batch. **Do not use the `particulars-batch` endpoint.**
 
 **Important:** Do not use only **Show Alert** for the selection step. The screen in the screenshot with a single **OK** button is just the details alert. You must add **Choose from List** (step 11) after it.
 
