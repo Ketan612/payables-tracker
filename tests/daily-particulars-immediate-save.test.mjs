@@ -9,7 +9,7 @@ const migration = await readFile(new URL("../supabase/migrations/20261128000200_
 test("daily particulars guide covers every Cash Book movement and saves one item at a time", () => {
   assert.match(guide, /functions\/v1\/sms-capture\/pending-particulars/);
   assert.match(guide, /movement_id/);
-  assert.match(guide, /inside the repeat/);
+  assert.match(guide, /inside the repeat/i);
   assert.match(guide, /Do not use the `particulars-batch` endpoint/);
   assert.match(guide, /No records to review/);
   assert.match(guide, /manual and settlement movements/);
