@@ -13,7 +13,7 @@ test("daily particulars guide covers every Cash Book movement and saves one item
   assert.match(guide, /Do not use the `particulars-batch` endpoint/);
   assert.match(guide, /No records to review/);
   assert.match(guide, /Choose which account to review first/);
-  assert.match(guide, /Account: \\[account_name\\]/);
+  assert.match(guide, /Account: \[account_name\]/);
   assert.match(guide, /manual and settlement movements/);
   assert.match(guide, /magxbczgrxeypryjborr\.supabase\.co/);
   assert.doesNotMatch(guide, /magxbczgrxeyprjyborr/);
