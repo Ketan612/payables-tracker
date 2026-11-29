@@ -74,7 +74,7 @@ Deno.serve(async req=>{
   if(movementError)return json({error:"Could not load pending Cash Book particulars: "+movementError.message},500);
   const movementIds=(movements||[]).map((x:any)=>x.id);
   const {data:accounts,error:accountError}=await db.from("bank_accounts")
-   .select("id,account_name,account_type").eq("user_id",userId).eq("is_active",true).order("account_name");
+   .select("id,account_name,account_type").eq("user_id",userId).order("account_name");
   if(accountError)return json({error:"Could not load bank accounts: "+accountError.message},500);
   let inboxRows:any[]=[];
   if(movementIds.length){
