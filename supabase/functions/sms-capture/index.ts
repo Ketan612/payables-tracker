@@ -81,10 +81,19 @@ Deno.serve(async req=>{
    if(error)return json({error:"Could not load linked SMS details: "+error.message},500);
    inboxRows=data||[];
   }
-  const inboxByMovement=new Map(inboxRows.map((x:any)=>[x.movement_id,x]));
+  const inboxByMovement=new Map<string,any[]>();
+  for(const row of inboxRows){
+   const linkedRows=inboxByMovement.get(row.movement_id)||[];
+   linkedRows.push(row);
+   inboxByMovement.set(row.movement_id,linkedRows);
+  }
   const items=[];
   for(const movement of movements||[]){
-   const linked:any=inboxByMovement.get(movement.id);
+   const linkedRows:any[]=inboxByMovement.get(movement.id)||[];
+   // Cash Book manual/settlement movements have no inbox row and remain eligible.
+   // SMS-linked movements are eligible only after the inbox record is posted.
+   if(linkedRows.length&&!linkedRows.some((row:any)=>row.status==="posted"))continue;
+   const linked:any=linkedRows.find((row:any)=>row.status==="posted")||linkedRows[0]||null;
    const merchant=String(linked?.parsed_description||movement.description||"Unknown transaction").replace(/\s+/g," ").trim().slice(0,100);
    const key=normalizeMerchantKey(isMerchantCandidate(merchant)?merchant:"");
    let saved:string[]=[];
