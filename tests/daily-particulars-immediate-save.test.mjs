@@ -17,8 +17,10 @@ test("daily particulars guide covers every Cash Book movement and saves one item
   assert.doesNotMatch(guide, /magxbczgrxeyprjyborr/);
 });
 
-test("pending particulars endpoint is based on all Cash Book movements, not only SMS inbox rows", () => {
+test("daily particulars excludes non-posted SMS inbox movements but keeps standalone Cash Book entries", () => {
   assert.match(capture, /from\("cash_movements"\)[\s\S]*?or\("particulars\.is\.null,particulars\.eq\."\)/);
+  assert.match(capture, /if\(linkedRows\.length&&!linkedRows\.some\(\(row:any\)=>row\.status==="posted"\)\)continue/);
+  assert.match(capture, /linkedRows\.find\(\(row:any\)=>row\.status==="posted"\)/);
   assert.match(capture, /movement_type/);
   assert.match(capture, /movement_id:movement\.id/);
 });
