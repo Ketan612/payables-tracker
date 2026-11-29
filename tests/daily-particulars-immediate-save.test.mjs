@@ -9,18 +9,25 @@ const migration = await readFile(new URL("../supabase/migrations/20261128000200_
 test("daily particulars guide covers every Cash Book movement and saves one item at a time", () => {
   assert.match(guide, /functions\/v1\/sms-capture\/pending-particulars/);
   assert.match(guide, /movement_id/);
-  assert.match(guide, /inside the repeat/);
+  assert.match(guide, /inside repeat with each/i);
   assert.match(guide, /Do not use the `particulars-batch` endpoint/);
   assert.match(guide, /No records to review/);
-  assert.match(guide, /manual, and settlement entries/);
+  assert.match(guide, /Choose which account to review first/);
+  assert.match(guide, /Account: \[account_name\]/);
+  assert.match(guide, /manual and settlement movements/);
   assert.match(guide, /magxbczgrxeypryjborr\.supabase\.co/);
   assert.doesNotMatch(guide, /magxbczgrxeyprjyborr/);
 });
 
-test("pending particulars endpoint is based on all Cash Book movements, not only SMS inbox rows", () => {
+test("daily particulars excludes non-posted SMS inbox movements but keeps standalone Cash Book entries", () => {
   assert.match(capture, /from\("cash_movements"\)[\s\S]*?or\("particulars\.is\.null,particulars\.eq\."\)/);
+  assert.match(capture, /return !linkedRows\.length\|\|linkedRows\.some\(\(row:any\)=>row\.status==="posted"\)/);
+  assert.match(capture, /linkedRows\.find\(\(row:any\)=>row\.status==="posted"\)/);
   assert.match(capture, /movement_type/);
   assert.match(capture, /movement_id:movement\.id/);
+  assert.match(capture, /selection_required:true/);
+  assert.match(capture, /account_name:account\?\.account_name\|\|"Unassigned account"/);
+  assert.match(capture, /selectedAccount!=="all"&&movement\.account_id!==selectedAccount/);
 });
 
 test("single-item save uses atomic RPC and preserves existing particulars", () => {
