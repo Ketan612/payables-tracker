@@ -135,7 +135,7 @@ test("automatic assignment uses confirmed history, repeated high confidence and 
   assert.match(edge, /Number\(best\.confirmed_count\)>=2/);
   assert.match(edge, /confidence>=0\.8/);
   assert.match(edge, /p_source:"automatic",p_confidence:confidence/);
-  assert.match(edge, /\.is\("particulars",null\)/);
+  assert.match(edge, /\.or\("particulars\.is\.null,particulars\.eq\."\)/);
   assert.doesNotMatch(edge, /p_source:"manual"/);
 });
 
