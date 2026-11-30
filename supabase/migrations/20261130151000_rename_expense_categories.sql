@@ -1,12 +1,21 @@
--- Allow users to rename their own custom expense categories.
--- Historical transactions using the old category label are updated atomically.
+-- Allow authenticated users to rename only their own custom expense categories.
+-- RLS remains the authorization boundary; this function runs as invoker.
+create policy expense_categories_update_own_custom
+  on public.expense_categories
+  for update
+  to authenticated
+  using ((select auth.uid()) = user_id and is_default = false)
+  with check ((select auth.uid()) = user_id and is_default = false);
+
+grant update (name) on public.expense_categories to authenticated;
+
 create or replace function public.rename_expense_category(
   p_category_id uuid,
   p_name text
 )
 returns integer
 language plpgsql
-security definer
+security invoker
 set search_path = ''
 as $function$
 declare
