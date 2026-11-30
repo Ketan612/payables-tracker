@@ -83,7 +83,7 @@ export function normalizeMerchantKey(value) {
 
 export function isMerchantCandidate(value) {
   const text = String(value || "").replace(/\s+/g, " ").trim();
-  if (text.length < 2 || text.length > 50) return false;
+  if (text.length < 2 || text.length > 50 || /^unknown merchant$/i.test(text)) return false;
   return !/\b(?:debited|credited|account|a\/c|acct|upi|utr|reference|refno|transaction|inr|rupees?)\b/i.test(text);
 }
 
