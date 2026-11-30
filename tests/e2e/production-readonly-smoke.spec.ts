@@ -13,7 +13,7 @@ async function signIn(page: Page) {
   await expect(page.locator("html")).toHaveAttribute("data-dashboard-ready", "true", { timeout: 45000 });
 }
 
-test.use({ serviceWorkers: "block" });
+test.use({ serviceWorkers: "block", screenshot: "off", video: "off", trace: "off" });
 
 test.describe("production read-only smoke", () => {
   test.beforeAll(() => {
@@ -41,14 +41,12 @@ test.describe("production read-only smoke", () => {
     await expect(page.locator("#totalPayables")).toBeVisible();
     await expect(page.locator("#totalCardOutstanding")).toBeVisible();
     await expect(page.locator("#bankAccounts")).toBeVisible();
-    await page.screenshot({ path: testInfo.outputPath("production-dashboard-readonly.png"), fullPage: true });
 
     await page.goto("/cashbook.html");
     await expect(page.locator("#signedInEmail")).toContainText(new RegExp(email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"));
     await expect(page.locator("#accountSelect option")).not.toHaveCount(0, { timeout: 30000 });
     await expect(page.locator("#transactions")).toBeVisible();
     await expect(page.locator("#closing")).toBeVisible();
-    await page.screenshot({ path: testInfo.outputPath("production-cashbook-readonly.png"), fullPage: true });
 
     expect(blockedWrites, "The smoke test attempted a blocked database mutation").toEqual([]);
     expect(pageErrors, "The app raised uncaught browser errors").toEqual([]);
