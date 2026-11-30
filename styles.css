@@ -1563,3 +1563,9 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 #balanceDetailDlg.person-ledger-open .person-ledger-total-spacer{display:none}
 #balanceDetailDlg.person-ledger-open .person-ledger-total-cell{gap:5px}
 }
+
+
+/* User-managed expense category list */
+.category-list-row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid rgba(128,128,128,.2)}
+.category-list-row>span:first-child{flex:1;min-width:0}
+.category-edit-button{flex:0 0 auto}
