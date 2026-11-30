@@ -48,16 +48,6 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Run production read-only browser smoke
         run: npx playwright test tests/e2e/production-readonly-smoke.spec.ts --project=chromium
-      - name: Upload browser evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: production-readonly-smoke-${{ github.run_number }}
-          path: |
-            test-results/
-            playwright-report/
-          if-no-files-found: ignore
-          retention-days: 14
 
 # Production browser coverage is deliberately read-only. PostgREST mutations
 # (POST/PUT/PATCH/DELETE, including RPC calls) are blocked in the browser test.
