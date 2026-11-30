@@ -19,14 +19,20 @@ test.beforeAll(()=>{
 
 test("users can add expense categories and cash expenses post to Physical Cash",async({page},testInfo)=>{
   const dialogs:string[]=[];
+  let renameTo="";
   page.on("dialog",async dialog=>{
-    dialogs.push(dialog.message());
-    await dialog.accept();
+    if(dialog.type()==="prompt") await dialog.accept(renameTo);
+    else {
+      dialogs.push(dialog.message());
+      await dialog.accept();
+    }
   });
 
   await establishAuthenticatedSession(page);
   const marker="E2E-CAT-"+Date.now();
   const categoryName=marker+" Travel";
+  const renamedCategoryName=marker+" Holidays";
+  renameTo=renamedCategoryName;
   const description=marker+" Cash Expense";
   const today=new Date().toISOString().slice(0,10);
 
@@ -48,10 +54,22 @@ test("users can add expense categories and cash expenses post to Physical Cash",
   await expect(page.locator("#categoriesDlg")).not.toBeVisible();
   await expect(page.locator("#cat")).toHaveValue(categoryName);
 
-  // The category must still be available after a fresh application load.
+  // Rename a custom category. Existing transactions using the old label are migrated by the RPC.
+  const renameResponsePromise=page.waitForResponse(response=>
+    response.url().includes("/rest/v1/rpc/rename_expense_category") &&
+    response.request().method()==="POST",
+    {timeout:20000}
+  );
+  await page.locator("#categoryList [data-edit-category]").click();
+  const renameResponse=await renameResponsePromise;
+  const renameBody=await renameResponse.text();
+  expect(renameResponse.ok(),"Category rename failed: "+renameResponse.status()+" "+renameBody).toBeTruthy();
+  await expect(page.locator("#cat")).toHaveValue(renamedCategoryName);
+
+  // The renamed category must still be available after a fresh application load.
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-dashboard-ready","true",{timeout:30000});
-  await expect(page.locator("#cat").locator("option").filter({hasText:categoryName})).toHaveCount(1);
+  await expect(page.locator("#cat").locator("option").filter({hasText:renamedCategoryName})).toHaveCount(1);
 
   // A Cash payment automatically uses the system-managed Physical Cash account.
   await page.locator("#add").click();
