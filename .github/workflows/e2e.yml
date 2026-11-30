@@ -28,7 +28,7 @@ jobs:
         run: node --test tests/sms-parser.test.mjs tests/sms-ai-extraction.test.mjs tests/sms-event-traceability.test.mjs tests/sms-review-reconciliation.test.mjs tests/smart-particulars-flow.test.mjs tests/daily-particulars-immediate-save.test.mjs
 
   production-readonly-smoke:
-    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && secrets.TEST_USER_EMAIL != '' && secrets.TEST_USER_PASSWORD != '' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
     needs: safe-regressions
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -42,6 +42,8 @@ jobs:
         with:
           node-version: 22
       - run: npm install
+      - name: Verify read-only test credentials are configured
+        run: test -n "$TEST_USER_EMAIL" && test -n "$TEST_USER_PASSWORD"
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
       - name: Run production read-only browser smoke
