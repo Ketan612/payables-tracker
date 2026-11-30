@@ -306,7 +306,7 @@ function renderCategoryList() {
       if (!userId || !category || category.is_default) return;
       const requestedName = window.prompt("Rename custom category", category.name);
       if (requestedName === null) return;
-      const name = requestedName.trim().replace(/\\s+/g, " ");
+      const name = requestedName.trim().replace(/\s+/g, " ");
       if (name.length < 2 || name.length > 40) {
         alert("Category name must be between 2 and 40 characters.");
         return;
