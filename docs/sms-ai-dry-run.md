@@ -1,6 +1,6 @@
 # SMS AI dry-run test
 
-The authenticated `/dry-run` endpoint runs the deterministic SMS parser and the same optional OpenAI extractor used by `/capture`, then returns the deterministic result, AI result, and final review decision.
+The authenticated `/dry-run` endpoint runs the deterministic SMS parser and the same optional Google Gemini extractor used by `/capture`, then returns the deterministic result, AI result, and final review decision.
 
 ## Safety
 
@@ -8,7 +8,7 @@ The authenticated `/dry-run` endpoint runs the deterministic SMS parser and the 
 - Accepts only a message body and does not require or resolve a bank account.
 - Does not insert/update SMS inbox rows, Cash Book movements, event logs, or particulars.
 - Does not return or persist the raw SMS body.
-- The SMS body is still sent to OpenAI when `OPENAI_API_KEY` is configured, just as in live capture. Do not use another person's private SMS without permission.
+- The SMS body is still sent to Google Gemini when `GEMINI_API_KEY` is configured, just as in live capture. Do not use another person's private SMS without permission.
 - A successful dry-run does not prove that the live account mapping, duplicate checks, or posting transaction will succeed.
 
 ## Example

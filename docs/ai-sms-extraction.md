@@ -1,19 +1,19 @@
 # AI-assisted SMS extraction
 
-The sms-capture Edge Function can optionally use OpenAI to extract a clean counterparty/merchant and independently classify the account-level transaction direction.
+The sms-capture Edge Function can optionally use Google Gemini to extract a clean counterparty/merchant and independently classify the account-level transaction direction.
 
 ## Configuration
 
 Set these Supabase Edge Function secrets before enabling the AI path:
 
-- OPENAI_API_KEY: a private OpenAI API key
-- SMS_AI_MODEL: optional model override; defaults to gpt-4o-mini
+- GEMINI_API_KEY: a private Google Gemini API key
+- GEMINI_SMS_MODEL: optional model override; defaults to gemini-3.5-flash-lite
 
 Do not put the key in the iPhone Shortcut, Android app, repository, or client-side configuration. The key is read only by the Edge Function.
 
 ## Data handling
 
-When configured, the complete incoming SMS body is sent to OpenAI for extraction. SMS messages can contain personal financial information, account suffixes, counterparties, and transaction references. Enable this only if the account owner accepts that processing. The Edge Function retains the original message in the existing restricted SMS review inbox; AI output is stored separately as structured metadata.
+When configured, the complete incoming SMS body is sent to Google Gemini for extraction. SMS messages can contain personal financial information, account suffixes, counterparties, and transaction references. Enable this only if the account owner accepts that processing. The Edge Function retains the original message in the existing restricted SMS review inbox; AI output is stored separately as structured metadata.
 
 ## Posting safeguards
 
