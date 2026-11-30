@@ -54,7 +54,7 @@ export function parseSms(raw) {
   const merchant = text.match(/\b(?:trf\s+to|transfer(?:red)?\s+to|sent\s+to|towards|at|merchant)\s+([A-Z0-9 ._'&-]{2,45}?)(?=\s+(?:Ref(?:no|erence)?|UPI|on\s+date|dated|for\s+|\b[A/C]|\bif\s+not)|[.;]|$)/i);
   const description = counterparty
     ? counterparty[1].trim().replace(/[. ]+$/, "")
-    : merchant ? merchant[1].trim().replace(/[. ]+$/, "") : text.slice(0, 120);
+    : merchant ? merchant[1].trim().replace(/[. ]+$/, "") : "Unknown merchant";
 
   return {
     amount,
@@ -83,7 +83,7 @@ export function normalizeMerchantKey(value) {
 
 export function isMerchantCandidate(value) {
   const text = String(value || "").replace(/\s+/g, " ").trim();
-  if (text.length < 2 || text.length > 50) return false;
+  if (text.length < 2 || text.length > 50 || /^unknown merchant$/i.test(text)) return false;
   return !/\b(?:debited|credited|account|a\/c|acct|upi|utr|reference|refno|transaction|inr|rupees?)\b/i.test(text);
 }
 

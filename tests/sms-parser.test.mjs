@@ -85,3 +85,9 @@ test("new merchants receive common purchase descriptions", () => {
   assert.ok(suggestions.includes("Dairy Products"));
   assert.ok(suggestions.includes("Medical Supplies"));
 });
+
+test("unrecognized SMS never falls back to exposing the complete message as merchant", () => {
+  const parsed = parseSms("Your account has been debited Rs 25.00. Call 18002662 for help. SMS BLOCK 157 to 9215676766");
+  assert.equal(parsed.description, "Unknown merchant");
+  assert.equal(isMerchantCandidate(parsed.description), false);
+});
