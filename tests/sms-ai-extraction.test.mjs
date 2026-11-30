@@ -15,7 +15,7 @@ const deterministic = { amount: 9140, direction: "out", date: "2026-11-21", acco
 test("Gemini extraction normalizes counterparty and confirms account-level debit", async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url, init) => {
-    assert.match(String(url), /generativelanguage\\.googleapis\\.com/);
+    assert.match(String(url), /generativelanguage\.googleapis\.com/);
     assert.equal(new Headers(init.headers).get("x-goog-api-key"), "test-key");
     const request = JSON.parse(init.body);
     assert.equal(request.generationConfig.responseMimeType, "application/json");
