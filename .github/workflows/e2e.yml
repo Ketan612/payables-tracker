@@ -27,6 +27,37 @@ jobs:
       - name: Run isolated parser, capture, and Cash Book regression tests
         run: node --test tests/sms-parser.test.mjs tests/sms-ai-extraction.test.mjs tests/sms-event-traceability.test.mjs tests/sms-review-reconciliation.test.mjs tests/smart-particulars-flow.test.mjs tests/daily-particulars-immediate-save.test.mjs
 
-# Browser tests are intentionally not run in CI until the frontend can target a
-# dedicated isolated Supabase project. Current app bundles point at production
-# and the browser suite creates, edits, settles and captures records.
+  production-readonly-smoke:
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && secrets.TEST_USER_EMAIL != '' && secrets.TEST_USER_PASSWORD != '' }}
+    needs: safe-regressions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      BASE_URL: https://payables-tracker-ten.vercel.app
+      TEST_USER_EMAIL: ${{ secrets.TEST_USER_EMAIL }}
+      TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run production read-only browser smoke
+        run: npx playwright test tests/e2e/production-readonly-smoke.spec.ts --project=chromium
+      - name: Upload browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-readonly-smoke-${{ github.run_number }}
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: ignore
+          retention-days: 14
+
+# Production browser coverage is deliberately read-only. PostgREST mutations
+# (POST/PUT/PATCH/DELETE, including RPC calls) are blocked in the browser test.
+# The write-based E2E suite remains disabled until runtime backend isolation and
+# verified cleanup are implemented. Main runs remain manual via workflow_dispatch.
