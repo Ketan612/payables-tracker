@@ -23,6 +23,7 @@ test("Gemini extraction normalizes counterparty and confirms account-level debit
   };
   try {
     const result = await extractSmsWithAI("masked SMS", deterministic, env);
+    assert.equal(result.error, null, result.error || "Gemini extraction failed");
     assert.equal(result.result.direction, "out");
     assert.equal(result.result.direction_confirmed, true);
     assert.equal(result.result.merchant, "CHETAN RAVINDRA");
