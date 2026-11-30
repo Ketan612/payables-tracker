@@ -17,13 +17,13 @@ In Apple Shortcuts, create a shortcut named **Payables Tracker — Daily Particu
 
 ### Inside Repeat with Each — show details and let me choose
 
-7. Get these values from **Repeat Item** using **Get Dictionary Value**: `account_name`, `merchant`, `amount`, `date`, `direction`, `movement_type`, and `suggested_particulars`.
+7. Get these values from **Repeat Item** using **Get Dictionary Value**: `account_name`, `merchant`, `amount`, `date`, `direction_label`, `movement_type`, and `suggested_particulars`.
 8. Add **Show Alert** to display the transaction details only, including the account, for example:
    - Account: [account_name] 
    - Merchant: [merchant]
    - Amount: ₹[amount]
    - Date: [date]
-   - Direction: [direction]
+   - Transaction: [direction_label]
    - Type: [movement_type]
 
    This alert is informational. Its **OK** button only dismisses the details; it does not choose or save particulars.
