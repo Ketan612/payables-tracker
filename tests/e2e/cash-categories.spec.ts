@@ -21,9 +21,11 @@ test("users can add expense categories and cash expenses post to Physical Cash",
   const dialogs:string[]=[];
   let renameTo="";
   page.on("dialog",async dialog=>{
-    dialogs.push(dialog.message());
     if(dialog.type()==="prompt") await dialog.accept(renameTo);
-    else await dialog.accept();
+    else {
+      dialogs.push(dialog.message());
+      await dialog.accept();
+    }
   });
 
   await establishAuthenticatedSession(page);
