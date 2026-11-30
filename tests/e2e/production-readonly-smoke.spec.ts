@@ -2,7 +2,6 @@ import { test, expect, Page } from "@playwright/test";
 
 const email = process.env.TEST_USER_EMAIL!;
 const password = process.env.TEST_USER_PASSWORD!;
-const productionUrl = "https://payables-tracker-ten.vercel.app";
 
 async function signIn(page: Page) {
   await page.goto("/");
@@ -13,6 +12,8 @@ async function signIn(page: Page) {
   await expect(page.locator("#welcomeMessage")).toContainText(/.+/, { timeout: 30000 });
   await expect(page.locator("html")).toHaveAttribute("data-dashboard-ready", "true", { timeout: 45000 });
 }
+
+test.use({ serviceWorkers: "block" });
 
 test.describe("production read-only smoke", () => {
   test.beforeAll(() => {
