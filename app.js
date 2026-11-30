@@ -294,9 +294,38 @@ function renderCategoryList() {
         <div class="category-list-row">
           <span>${safe(category.name)}</span>
           <span class="hint">${category.is_default ? "Default" : "Custom"}</span>
+          ${category.is_default ? "" : `<button type="button" class="secondary category-edit-button" data-edit-category="${category.id}" aria-label="Edit ${safe(category.name)}">Edit</button>`}
         </div>
       `).join("")
     : '<p class="hint">No categories available yet.</p>';
+
+  container.querySelectorAll("[data-edit-category]").forEach(button => {
+    button.addEventListener("click", async () => {
+      const userId = currentUserId;
+      const category = expenseCategories.find(item => item.id === button.dataset.editCategory);
+      if (!userId || !category || category.is_default) return;
+      const requestedName = window.prompt("Rename custom category", category.name);
+      if (requestedName === null) return;
+      const name = requestedName.trim().replace(/\\s+/g, " ");
+      if (name.length < 2 || name.length > 40) {
+        alert("Category name must be between 2 and 40 characters.");
+        return;
+      }
+      const result = await supabaseClient.rpc("rename_expense_category", {
+        p_category_id: category.id,
+        p_name: name
+      });
+      if (currentUserId !== userId) return;
+      if (result.error) {
+        if (result.error.code === "23505") return alert("This category already exists.");
+        console.error("Category rename failed:", result.error);
+        return alert("Could not rename category: " + result.error.message);
+      }
+      const selected = $("#cat")?.value;
+      await loadCategories();
+      if (selected === category.name) $("#cat").value = name;
+    });
+  });
 }
 async function loadCategories() {
   const userId = currentUserId;
