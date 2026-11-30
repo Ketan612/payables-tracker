@@ -1,6 +1,6 @@
 const clean = (value, max = 100) => {
-  const text = String(value ?? "").replace(/\\s+/g, " ").trim();
-  if (!text || text.length > max || /(?:debited|credited|account|a\\/c|acct|upi|utr|reference|refno|transaction|inr|rupees?|call \\d|sms block)/i.test(text)) return null;
+  const text = String(value ?? "").replace(/\s+/g, " ").trim();
+  if (!text || text.length > max || /(?:debited|credited|account|a\/c|acct|upi|utr|reference|refno|transaction|inr|rupees?|call \d|sms block)/i.test(text)) return null;
   return text;
 };
 
@@ -38,7 +38,7 @@ export async function extractSmsWithAI(raw, deterministic, env = Deno.env) {
     JSON.stringify({ amount: deterministic.amount, direction: deterministic.direction, date: deterministic.date, account_identifier: deterministic.account_identifier, reference_number: deterministic.reference_number, description: deterministic.description }),
     "SMS:",
     raw
-  ].join("\\n");
+  ].join("\n");
   try {
     const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", {
       method: "POST",
@@ -66,8 +66,8 @@ export async function extractSmsWithAI(raw, deterministic, env = Deno.env) {
     const confidence = Number.isFinite(Number(parsed.confidence)) ? Math.max(0, Math.min(1, Number(parsed.confidence))) : 0;
     const counterparty = clean(parsed.counterparty) || clean(parsed.merchant);
     const merchant = clean(parsed.merchant) || counterparty;
-    const date = /^\\d{4}-\\d{2}-\\d{2}$/.test(String(parsed.transaction_date || "")) ? parsed.transaction_date : null;
-    const account = String(parsed.account_identifier || "").replace(/\\D/g, "").slice(-6) || null;
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(String(parsed.transaction_date || "")) ? parsed.transaction_date : null;
+    const account = String(parsed.account_identifier || "").replace(/\D/g, "").slice(-6) || null;
     const reference = String(parsed.reference_number || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 40) || null;
     const payment = ["UPI", "IMPS", "NEFT", "CARD", "ATM", "CASH", "OTHER"].includes(parsed.payment_method) ? parsed.payment_method : null;
     const aiDirection = type === "debit" ? "out" : type === "credit" ? "in" : null;
