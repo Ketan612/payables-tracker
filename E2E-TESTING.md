@@ -23,7 +23,7 @@ Before enabling browser tests:
 
 ## Production read-only smoke coverage
 
-The `production-readonly-smoke` Playwright test runs only when the workflow is manually dispatched on `main`. It uses `TEST_USER_EMAIL` and `TEST_USER_PASSWORD` repository secrets and targets the deployed production app. The test blocks PostgREST mutation methods and captures dashboard/Cash Book screenshots as workflow artifacts. Configure those secrets with a dedicated non-personal test account before expecting this job to run successfully. This smoke test is not a substitute for the full write-based E2E suite.
+The `production-readonly-smoke` Playwright test runs only when the workflow is manually dispatched on `main`. It uses `TEST_USER_EMAIL` and `TEST_USER_PASSWORD` repository secrets and targets the deployed production app. The test blocks PostgREST mutation methods and checks dashboard/Cash Book rendering. Screenshots, video, traces and finance-page artifacts are disabled to avoid retaining personal financial data in CI. Configure those secrets with a dedicated non-personal test account before expecting this job to run successfully. This smoke test is not a substitute for the full write-based E2E suite.
 
 ## Current safe CI coverage
 
