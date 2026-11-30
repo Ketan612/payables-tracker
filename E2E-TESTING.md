@@ -6,7 +6,9 @@ The browser suite under `tests/e2e` performs real Supabase writes: it creates ac
 
 **Do not run the browser suite against production.** CI currently runs only backend-independent parser and event-traceability regression tests. The browser suite is retained as test code but is intentionally excluded from GitHub Actions until the app supports runtime Supabase URL/key injection and a dedicated isolated test project is configured.
 
-Do not use a real personal finance account as an E2E user. Do not point browser tests at the production Supabase project, even if a separate test login is used.
+Do not use a real personal finance account as a write-based E2E user. Do not point the write-based browser suite at the production Supabase project, even if a separate test login is used.
+
+A narrowly scoped production read-only smoke test is permitted. It must use a dedicated, non-personal test login and block all PostgREST `POST`, `PUT`, `PATCH` and `DELETE` requests in the browser. It may verify only that the authenticated dashboard and Cash Book render. It must not create, edit, settle, delete, or otherwise mutate financial records.
 
 ## Re-enabling browser E2E safely
 
@@ -18,6 +20,10 @@ Before enabling browser tests:
 4. Ensure all test-created records, SMS tokens, mappings, cash movements and settlement records are cleaned in a `finally` block, and assert cleanup succeeded.
 5. Add a Person Ledger browser test covering opening the person detail, transaction scrolling, totals, mobile layout and reopening/closing the shared detail dialog.
 6. Enable the browser job only after a run against the isolated backend passes and the test database is verified clean afterward.
+
+## Production read-only smoke coverage
+
+The `production-readonly-smoke` Playwright test runs only when the workflow is manually dispatched on `main`. It uses `TEST_USER_EMAIL` and `TEST_USER_PASSWORD` repository secrets and targets the deployed production app. The test blocks PostgREST mutation methods and checks dashboard/Cash Book rendering. Screenshots, video, traces and finance-page artifacts are disabled to avoid retaining personal financial data in CI. Configure those secrets with a dedicated non-personal test account before expecting this job to run successfully. This smoke test is not a substitute for the full write-based E2E suite.
 
 ## Current safe CI coverage
 
