@@ -54,7 +54,7 @@ export function parseSms(raw) {
   const merchant = text.match(/\b(?:trf\s+to|transfer(?:red)?\s+to|sent\s+to|towards|at|merchant)\s+([A-Z0-9 ._'&-]{2,45}?)(?=\s+(?:Ref(?:no|erence)?|UPI|on\s+date|dated|for\s+|\b[A/C]|\bif\s+not)|[.;]|$)/i);
   const description = counterparty
     ? counterparty[1].trim().replace(/[. ]+$/, "")
-    : merchant ? merchant[1].trim().replace(/[. ]+$/, "") : text.slice(0, 120);
+    : merchant ? merchant[1].trim().replace(/[. ]+$/, "") : "Unknown merchant";
 
   return {
     amount,
