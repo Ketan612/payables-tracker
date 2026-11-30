@@ -142,6 +142,7 @@ Deno.serve(async req=>{
    items.push({
     movement_id:movement.id,inbox_id:linked?.id||null,status:linked?.status||"posted",
     movement_type:movement.movement_type,merchant,amount:movement.amount,direction:movement.direction,
+    direction_label:movement.direction==="in"?"Credit":movement.direction==="out"?"Debit":"Unknown",
     date:movement.movement_date,account_id:movement.account_id,
     account_name:account?.account_name||"Unassigned account",
     account_identifier:linked?.account_identifier||null,
