@@ -12,8 +12,8 @@ Deno.serve(async req=>{
  const db=createClient(url,service,{auth:{persistSession:false}});
  const requestId=req.headers.get("cf-ray")||req.headers.get("x-request-id")||crypto.randomUUID();
  const logEvent=async(event:Record<string,unknown>)=>{try{await db.from("sms_capture_events").insert({request_id:requestId,...event})}catch(e){console.error("SMS event log failed",e)}};
- const body=await req.json().catch(()=>null);if(!body||typeof body!=="object"){await logEvent({event_type:"capture",outcome:"invalid_request",http_status:400,detail:"JSON body required"});return json({error:"JSON body required"},400);}
  const path=new URL(req.url).pathname.split("/").pop();
+ const body=await req.json().catch(()=>null);if(!body||typeof body!=="object"){if(path!=="dry-run")await logEvent({event_type:"capture",outcome:"invalid_request",http_status:400,detail:"JSON body required"});return json({error:"JSON body required"},400);}
  if(path==="register"||path==="rule"){
   const jwt=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");
   const userClient=createClient(url,Deno.env.get("SUPABASE_ANON_KEY")!,{auth:{persistSession:false}});
