@@ -12,8 +12,8 @@ Deno.serve(async req=>{
  const db=createClient(url,service,{auth:{persistSession:false}});
  const requestId=req.headers.get("cf-ray")||req.headers.get("x-request-id")||crypto.randomUUID();
  const logEvent=async(event:Record<string,unknown>)=>{try{await db.from("sms_capture_events").insert({request_id:requestId,...event})}catch(e){console.error("SMS event log failed",e)}};
- const body=await req.json().catch(()=>null);if(!body||typeof body!=="object"){await logEvent({event_type:"capture",outcome:"invalid_request",http_status:400,detail:"JSON body required"});return json({error:"JSON body required"},400);}
  const path=new URL(req.url).pathname.split("/").pop();
+ const body=await req.json().catch(()=>null);if(!body||typeof body!=="object"){if(path!=="dry-run")await logEvent({event_type:"capture",outcome:"invalid_request",http_status:400,detail:"JSON body required"});return json({error:"JSON body required"},400);}
  if(path==="register"||path==="rule"){
   const jwt=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");
   const userClient=createClient(url,Deno.env.get("SUPABASE_ANON_KEY")!,{auth:{persistSession:false}});
@@ -24,10 +24,56 @@ Deno.serve(async req=>{
   const {data:acct}=await db.from("bank_accounts").select("id").eq("id",account_id).eq("user_id",user.id).single();if(!acct)return json({error:"Account not owned by user"},403);
   const ruleSender=identifier?"__account__:"+identifier:sender;const {error:up}=await db.from("sms_capture_account_rules").upsert({user_id:user.id,sender:ruleSender,account_identifier:identifier||null,account_id},{onConflict:"user_id,sender"});if(up)return json({error:up.message},400);return json({ok:true});
  }
- if(!["capture","particulars","pending-particulars","particulars-batch"].includes(path))return json({error:"Use /register, /rule, /capture, /particulars, /pending-particulars, or /particulars-batch"},404);
- const bearer=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");if(!bearer){await logEvent({event_type:"capture",outcome:"missing_token",http_status:401,detail:"Authorization token missing"});return json({error:"Missing capture token"},401);}
- const {data:token}=await db.from("sms_capture_tokens").select("user_id").eq("token_hash",await sha(bearer)).eq("is_active",true).single();if(!token){await logEvent({event_type:"capture",outcome:"invalid_token",http_status:401,detail:"Token not found or revoked"});return json({error:"Invalid token"},401);}
+ if(!["capture","dry-run","particulars","pending-particulars","particulars-batch"].includes(path))return json({error:"Use /register, /rule, /capture, /dry-run, /particulars, /pending-particulars, or /particulars-batch"},404);
+ const bearer=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");if(!bearer){if(path!=="dry-run")await logEvent({event_type:"capture",outcome:"missing_token",http_status:401,detail:"Authorization token missing"});return json({error:"Missing capture token"},401);}
+ const {data:token}=await db.from("sms_capture_tokens").select("user_id").eq("token_hash",await sha(bearer)).eq("is_active",true).single();if(!token){if(path!=="dry-run")await logEvent({event_type:"capture",outcome:"invalid_token",http_status:401,detail:"Token not found or revoked"});return json({error:"Invalid token"},401);}
  const userId=token.user_id;
+
+ // Read-only AI test endpoint. It authenticates with the existing capture token,
+ // invokes the same parser/model as /capture, and deliberately performs no DB writes.
+ if(path==="dry-run"){
+  const raw=String(body.message||"").trim();
+  if(raw.length<5||raw.length>4000)return json({error:"Message length must be 5-4000 chars"},400);
+  const deterministic=parseSms(raw);
+  const aiRun=await extractSmsWithAI(raw,deterministic);
+  const ai=aiRun.result;
+  const parsed={...deterministic};
+  let status=aiRun.enabled?(ai?"review":"failed"):"disabled";
+  let conflict=false;
+  let directionConfirmed=false;
+  if(ai){
+   const amountConflict=ai.amount!==null&&deterministic.amount!==null&&Math.abs(ai.amount-deterministic.amount)>0.01;
+   const dateConflict=Boolean(ai.date&&deterministic.date&&ai.date!==deterministic.date);
+   const accountConflict=Boolean(ai.account_identifier&&deterministic.account_identifier&&ai.account_identifier!==deterministic.account_identifier);
+   const referenceConflict=Boolean(ai.reference_number&&deterministic.reference_number&&ai.reference_number!==deterministic.reference_number);
+   conflict=Boolean(ai.direction_conflict||amountConflict||dateConflict||accountConflict||referenceConflict);
+   if(ai.merchant)parsed.description=ai.merchant;
+   if(conflict||ai.confidence<0.90||!ai.direction_confirmed){
+    parsed.reason=conflict?"AI and deterministic extraction disagree; manual review required":!ai.direction_confirmed?"Credit/debit could not be independently confirmed; manual review required":"AI extraction confidence below posting threshold";
+    if(ai.direction_conflict)parsed.direction=null;
+   }else{
+    status="success";
+    directionConfirmed=true;
+   }
+  }else if(aiRun.enabled){
+   parsed.reason="AI extraction unavailable; manual review required";
+  }
+  return json({
+   ok:true,mode:"dry_run",writes_performed:false,
+   ai_configured:aiRun.enabled,ai_extraction_status:status,
+   ai_confidence:ai?.confidence??null,ai_model:Deno.env.get("SMS_AI_MODEL")||"gpt-4o-mini",
+   deterministic:deterministic,ai:ai?{
+    transaction_type:ai.transaction_type,direction:ai.direction,amount:ai.amount,
+    date:ai.date,counterparty:ai.counterparty,merchant:ai.merchant,
+    account_identifier:ai.account_identifier,payment_method:ai.payment_method,
+    reference_number:ai.reference_number,confidence:ai.confidence,
+    direction_evidence:ai.direction_evidence,direction_conflict:ai.direction_conflict,
+    direction_confirmed:ai.direction_confirmed
+   }:null,
+   final:parsed,direction_confirmed:directionConfirmed,conflict,
+   error:aiRun.error||null
+  });
+ }
 
  const saveParticulars=async(movementId:string,value:string)=>{
   const particulars=String(value||"").replace(/\s+/g," ").trim();
