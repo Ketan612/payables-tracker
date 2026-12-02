@@ -27,6 +27,26 @@ jobs:
       - name: Run isolated parser, capture, and Cash Book regression tests
         run: node --test tests/sms-parser.test.mjs tests/sms-ai-extraction.test.mjs tests/sms-event-traceability.test.mjs tests/sms-review-reconciliation.test.mjs tests/smart-particulars-flow.test.mjs tests/daily-particulars-immediate-save.test.mjs
 
+  sms-capture-test:
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/issue-62-sms-capture-e2e' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      CAPTURE_URL: https://magxbczgrxeypryjborr.supabase.co/functions/v1/sms-capture/capture
+      CAPTURE_TOKEN: ${{ secrets.TEST_SMS_CAPTURE_TOKEN }}
+    steps:
+      - name: Validate test secret exists
+        run: test -n "$CAPTURE_TOKEN"
+      - name: Send isolated test SMS
+        run: |
+          set -euo pipefail
+          response="$(curl -sS --fail-with-body -X POST "$CAPTURE_URL" -H "Authorization: Bearer $CAPTURE_TOKEN" -H "Content-Type: application/json" --data '{"sender":"SBI","message":"Dear UPI user A/C X9999 debited by 19.00 on 02Dec26 trf to E2E SMS Capture Verification UPI Ref No 1795319671402."}')"
+          printf '%s' "$response" | jq '{ok,status,inbox_id,movement_id,duplicate}'
+          printf '%s' "$response" | jq -e '.ok == true and .duplicate != true and (.inbox_id | type == "string" and length > 0) and (.status == "posted" or .status == "needs_review")' >/dev/null
+          if [ "$(printf '%s' "$response" | jq -r '.status')" = "posted" ]; then
+            printf '%s' "$response" | jq -e '.movement_id | type == "string" and length > 0' >/dev/null
+          fi
+
   production-readonly-smoke:
     if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
     needs: safe-regressions
