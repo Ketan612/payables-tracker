@@ -72,14 +72,14 @@ begin
       cm.settlement_batch_id,
       (select count(*) from public.sms_capture_inbox ix
         where ix.id = i.id or (i.movement_id is not null and ix.movement_id = i.movement_id)) as linked_inbox_count,
-      (cm.id is not null and (
+      ((i.status = 'posted' and cm.id is null) or (cm.id is not null and (
         cm.movement_type <> 'sms_auto'
         or cm.transaction_id is not null
         or cm.settlement_id is not null
         or cm.card_statement_id is not null
         or cm.transfer_group_id is not null
         or cm.settlement_batch_id is not null
-      )) as deletion_blocked,
+      ))) as deletion_blocked,
       coalesce((
         select jsonb_agg(jsonb_build_object(
           'id', ev.id, 'outcome', ev.outcome, 'event_type', ev.event_type,
@@ -158,12 +158,19 @@ begin
 
   v_inbox_ids := array[v_inbox.id];
 
+  if v_inbox.status = 'posted' and v_inbox.movement_id is null then
+    raise exception 'Deletion blocked: posted capture has no linked cash movement; investigate before cleanup' using errcode = '23514';
+  end if;
+
   if v_inbox.movement_id is not null then
     select * into v_movement
     from public.cash_movements
     where id = v_inbox.movement_id and user_id = v_inbox.user_id
     for update;
     v_has_movement := found;
+    if not v_has_movement and v_inbox.status = 'posted' then
+      raise exception 'Deletion blocked: linked cash movement is missing; investigate before cleanup' using errcode = '23514';
+    end if;
 
     if v_has_movement then
       if v_movement.movement_type <> 'sms_auto'
