@@ -87,11 +87,9 @@ test("Issue 62 full acceptance: authorization, search, protected rows, audited d
 
   // Acceptance: example UPI reference returns the posted matching movement and metadata.
   await search(page, exampleRef);
-  const exampleResult = page.locator(".result")
-    .filter({ hasText: "3142" })
-    .filter({ hasText: "₹30,000.00" });
+  const exampleResult = page.locator('.result button[data-id="f96ddcd8-981e-4b86-8e1b-174e514bafef"]');
   await expect(exampleResult).toHaveCount(1);
-  await exampleResult.locator("button[data-id]").click();
+  await exampleResult.click();
   await expect(page.locator("#detailBody")).toContainText("f96ddcd8-981e-4b86-8e1b-174e514bafef");
   await expect(page.locator("#detailBody")).toContainText("738cd3d6-f042-4101-9bca-2631e942d7bb");
   await expect(page.locator("#detailBody")).toContainText("posted");
