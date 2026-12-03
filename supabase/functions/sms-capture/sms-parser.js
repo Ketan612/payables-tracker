@@ -100,3 +100,17 @@ export function buildParticularSuggestions(saved = [], limit = 8) {
   }
   return [...labels, "Other", "Skip for now"];
 }
+
+
+// Keep the counterparty as the merchant identity while retaining a useful
+// transfer purpose in the human-readable transaction description.
+export function combineMerchantPurpose(merchant, purpose, existingDescription = "") {
+  const name = String(merchant || "").replace(/\\s+/g, " ").trim().slice(0, 50);
+  const detail = String(purpose || "").replace(/\\s+/g, " ").trim().slice(0, 80);
+  const existing = String(existingDescription || "").replace(/\\s+/g, " ").trim();
+  if (!isMerchantCandidate(name)) return existing || "Unknown merchant";
+  if (isMerchantCandidate(detail) && normalizeMerchantKey(detail) !== normalizeMerchantKey(name)) return name + " - " + detail;
+  const escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  if (new RegExp("^" + escapedName + "\\s+(?:-|–|—|:)\\s+", "i").test(existing)) return existing;
+  return name;
+}
