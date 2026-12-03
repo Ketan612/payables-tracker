@@ -40,3 +40,8 @@ test("single-item save uses atomic RPC and preserves existing particulars", () =
   assert.match(migration, /nullif\(btrim\(particulars\), ''\) is null/i);
   assert.match(migration, /update public\.sms_capture_inbox/);
 });
+
+test("live SMS capture preserves AI purpose alongside merchant in saved description", () => {
+  assert.match(capture, /if\(ai\.merchant\)parsed\.description=combineMerchantPurpose\(ai\.merchant,ai\.purpose,parsed\.description\)/);
+  assert.doesNotMatch(capture, /if\(ai\.merchant\)parsed\.description=ai\.merchant/);
+});
