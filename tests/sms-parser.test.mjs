@@ -129,3 +129,54 @@ test("incomplete deterministic data is not eligible for AI-outage fallback", () 
   const parsed = parseSms("A/c X0000 debited Rs 50");
   assert.equal(hasCompleteDeterministicTransaction(parsed), false);
 });
+
+
+test("incoming transfer from counterparty is parsed deterministically during AI fallback", () => {
+  const parsed = parseSms("A/C X3142 credited by 5.00 on date 03Dec26 trf from Arihant Vinod Bokadiya Refno 670326413492");
+  assert.equal(parsed.amount, 5);
+  assert.equal(parsed.direction, "in");
+  assert.equal(parsed.date, "2026-12-03");
+  assert.equal(parsed.account_identifier, "3142");
+  assert.equal(parsed.reference_number, "670326413492");
+  assert.equal(parsed.description, "Arihant Vinod Bokadiya");
+  assert.equal(parsed.reason, null);
+  assert.equal(hasCompleteDeterministicTransaction(parsed), true);
+});
+
+test("incoming transfer supports transfer from and received from narration", () => {
+  const transfer = parseSms("A/c XX3142 credited with INR 1250 on 03-Dec-2026 transfer from Arihant Vinod Bokadiya UTR 123456789012");
+  assert.equal(transfer.description, "Arihant Vinod Bokadiya");
+  assert.equal(transfer.direction, "in");
+  const received = parseSms("Your A/c XX3142 credited with Rs 250 on 03-Dec-2026 received from RAHUL SHARMA Ref 123456789013");
+  assert.equal(received.description, "RAHUL SHARMA");
+  assert.equal(received.direction, "in");
+});
+
+test("incoming UPI and IMPS narrations retain the sender name", () => {
+  const upi = parseSms("A/c XX3142 credited with Rs 500 on 03-Dec-2026 UPI from Priya Sharma UPI Ref 123456789014");
+  assert.equal(upi.description, "Priya Sharma");
+  const imps = parseSms("A/c XX3142 credited with Rs 700 on 03-Dec-2026 IMPS from ACME SERVICES Refno 123456789015");
+  assert.equal(imps.description, "ACME SERVICES");
+});
+
+test("outgoing transfer and payment narration still retains the payee", () => {
+  const transfer = parseSms("A/c XX3142 debited by Rs 900 on 03-Dec-2026 transferred to Arihant Vinod Bokadiya Refno 123456789016");
+  assert.equal(transfer.description, "Arihant Vinod Bokadiya");
+  assert.equal(transfer.direction, "out");
+  const payment = parseSms("A/c XX3142 debited by Rs 125 on 03-Dec-2026 paid to Raj Medical Store UTR 123456789017");
+  assert.equal(payment.description, "Raj Medical Store");
+});
+
+test("counterparty extraction stops before bank reference and security boilerplate", () => {
+  const parsed = parseSms("A/c XX3142 credited with Rs 50 on 03-Dec-2026 trf from Arihant Vinod Bokadiya Refno 123456789018. If not you call customer care.");
+  assert.equal(parsed.description, "Arihant Vinod Bokadiya");
+  assert.equal(isMerchantCandidate(parsed.description), true);
+});
+
+test("incoming amount phrase credited by numeric amount is not mistaken for a counterparty", () => {
+  const parsed = parseSms("A/C X3142 credited by 5.00 on date 03Dec26 Refno 670326413493");
+  assert.equal(parsed.amount, 5);
+  assert.equal(parsed.direction, "in");
+  assert.equal(parsed.description, "Unknown merchant");
+  assert.equal(hasCompleteDeterministicTransaction(parsed), false);
+});
