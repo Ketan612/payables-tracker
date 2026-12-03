@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { extractSmsWithAI } from "../supabase/functions/sms-capture/ai-extractor.js";
+import { parseSms, canPostSmsTransaction } from "../supabase/functions/sms-capture/sms-parser.js";
 
 const env = { get: (key) => key === "GEMINI_API_KEY" ? "test-key" : key === "GEMINI_SMS_MODEL" ? "gemini-3.5-flash-lite" : undefined };
 const payload = (data) => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(data) }] } }] });
@@ -86,4 +87,38 @@ test("Gemini extracts transfer purpose separately from counterparty", async () =
     assert.equal(result.result.merchant, "Ketan");
     assert.equal(result.result.purpose, "Monthly Expense");
   } finally { globalThis.fetch = originalFetch; }
+});
+
+
+test("Gemini outage uses complete deterministic SBI extraction and keeps incomplete SMS in review", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response("temporarily unavailable", { status: 503 });
+  const message = "Dear Customer, A/C X0000 debited by Rs. 1,275.50 on 03-Dec-2026 trf to Flipkart Online Shopping Refno 638291745036. If not done by you, call SBI customer care.";
+  try {
+    const parsed = parseSms(message);
+    const aiRun = await extractSmsWithAI(message, parsed, env);
+    assert.equal(aiRun.enabled, true);
+    assert.equal(aiRun.result, null);
+    assert.match(aiRun.error, /HTTP 503/);
+    assert.equal(parsed.amount, 1275.5);
+    assert.equal(parsed.direction, "out");
+    assert.equal(parsed.date, "2026-12-03");
+    assert.equal(parsed.account_identifier, "0000");
+    assert.equal(parsed.reference_number, "638291745036");
+    assert.equal(parsed.description, "Flipkart Online Shopping");
+    assert.equal(canPostSmsTransaction(parsed, { accountId: "mapped-account", aiResult: aiRun.result }), true);
+
+    const incomplete = parseSms("Dear Customer, A/C X0000 debited by Rs. 1,275.50 trf to Flipkart Online Shopping Refno 638291745037.");
+    assert.equal(canPostSmsTransaction(incomplete, { accountId: "mapped-account", aiResult: aiRun.result }), false);
+    assert.equal(canPostSmsTransaction(parsed, { accountId: null, aiResult: aiRun.result }), false);
+    assert.equal(canPostSmsTransaction(parsed, { accountId: "mapped-account", possibleDuplicate: true, aiResult: aiRun.result }), false);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("AI direction disagreement still blocks posting even when deterministic fields are complete", () => {
+  const parsed = parseSms("A/C X0000 debited by Rs. 1,275.50 on 03-Dec-2026 trf to Flipkart Online Shopping Refno 638291745038.");
+  assert.equal(canPostSmsTransaction(parsed, {
+    accountId: "mapped-account",
+    aiResult: { direction_confirmed: false }
+  }), false);
 });
