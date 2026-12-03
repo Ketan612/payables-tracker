@@ -234,7 +234,7 @@ Deno.serve(async req=>{
   const accountConflict=ai.account_identifier&&parsed.account_identifier&&ai.account_identifier!==parsed.account_identifier;
   const referenceConflict=ai.reference_number&&parsed.reference_number&&ai.reference_number!==parsed.reference_number;
   const conflict=Boolean(ai.direction_conflict||amountConflict||dateConflict||accountConflict||referenceConflict);
-  if(ai.merchant)parsed.description=ai.merchant;
+  if(ai.merchant)parsed.description=combineMerchantPurpose(ai.merchant,ai.purpose,parsed.description);
   if(conflict||ai.confidence<0.90||!ai.direction_confirmed){
    parsed.reason=conflict?"AI and deterministic extraction disagree; manual review required":!ai.direction_confirmed?"Credit/debit could not be independently confirmed; manual review required":"AI extraction confidence below posting threshold";
    if(ai.direction_conflict)parsed.direction=null;
