@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseSms, normalizeMerchantKey, isMerchantCandidate, buildParticularSuggestions } from "../supabase/functions/sms-capture/sms-parser.js";
+import { parseSms, normalizeMerchantKey, isMerchantCandidate, buildParticularSuggestions, combineMerchantPurpose } from "../supabase/functions/sms-capture/sms-parser.js";
 
 test("ICICI account debit stays a debit when the beneficiary is described as credited", () => {
   const parsed = parseSms("ICICI Bank Acct XX157 debited for Rs 9140.00 on 21-Nov-26; CHETAN RAVINDRA credited. UPI:750372998883. Call 18002662 for dispute. SMS BLOCK 157 to 9215676766");
@@ -90,4 +90,18 @@ test("unrecognized SMS never falls back to exposing the complete message as merc
   const parsed = parseSms("Your account has been debited Rs 25.00. Call 18002662 for help. SMS BLOCK 157 to 9215676766");
   assert.equal(parsed.description, "Unknown merchant");
   assert.equal(isMerchantCandidate(parsed.description), false);
+});
+
+
+test("transfer narration preserves counterparty and purpose instead of truncating to the name", () => {
+  const parsed = parseSms("A/c XX3142 debited by Rs 780 on 03-Dec-2026 trf to Ketan - Monthly Expense Ref 633584495527");
+  assert.equal(parsed.description, "Ketan - Monthly Expense");
+  assert.equal(combineMerchantPurpose("Ketan", null, parsed.description), "Ketan - Monthly Expense");
+  assert.equal(combineMerchantPurpose("Ketan", "Monthly Expense", "Ketan"), "Ketan - Monthly Expense");
+  assert.equal(combineMerchantPurpose("Ketan", "Monthly Expense", "Ketan - Monthly Expense"), "Ketan - Monthly Expense");
+});
+
+test("merchant-purpose merge rejects bank boilerplate and does not invent a purpose", () => {
+  assert.equal(combineMerchantPurpose("Ketan", "UPI reference 123456789", "Ketan"), "Ketan");
+  assert.equal(combineMerchantPurpose("Unknown merchant", "Monthly Expense", "Unknown merchant"), "Unknown merchant");
 });
