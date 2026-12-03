@@ -93,6 +93,9 @@ test("SMS Admin is setup-only and Cash Book links to both SMS destinations", () 
   assert.doesNotMatch(captureHtml, /iphone-sms-capture-setup|iphone-daily-particulars-setup/);
   assert.doesNotMatch(captureHtml, /id="inbox"|id="clearReviewInbox"/);
   assert.match(captureHtml, /id="generateToken"/);
+  assert.match(captureHtml, /id="generateToken" class="setup-link token-action-button"/);
+  assert.match(captureHtml, /id="copyToken" class="setup-link token-action-button"/);
+  assert.doesNotMatch(captureHtml, /class="step-token-panel"/);
   assert.match(captureHtml, /id="accountCreateForm"/);
   assert.match(captureHtml, /id="newAccountIdentifier"/);
   assert.match(captureHtml, /Create account \+ mapping/);
