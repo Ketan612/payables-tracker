@@ -128,3 +128,14 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   .step-token-panel{padding:7px}
   .step-token-panel #tokenBox{width:min(420px, calc(100vw - 78px))}
 }
+
+
+/* Token actions use the same visual treatment as the Add Shortcut links. */
+.token-setup-actions{display:grid;gap:8px;margin-top:10px;width:100%;max-width:100%;}
+.token-setup-actions>.status{margin:0;overflow-wrap:anywhere;}
+.token-setup-actions #tokenBox{display:grid;gap:8px;width:100%;max-width:100%;}
+.token-setup-actions #tokenBox[hidden]{display:none;}
+.token-action-button{display:flex;width:100%;min-width:0;min-height:46px;align-items:center;justify-content:center;text-align:center;white-space:normal;line-height:1.35;border:0;border-radius:10px;background:#17283f;color:#fff;padding:11px 14px;font:inherit;font-size:14px;font-weight:650;cursor:pointer;text-decoration:none;}
+.token-action-button:hover{background:#203c60;}
+.token-setup-actions #tokenValue{width:100%;min-width:0;font-family:ui-monospace,monospace;font-size:13px;}
+.token-setup-actions .warn{margin:0;}
