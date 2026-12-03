@@ -89,9 +89,52 @@ async function loadMappings(){const {data,error}=await sb.from("sms_capture_acco
 async function renderAccountManager(){
  const host=$("accountManagerList");if(!host)return;
  if(!allAccounts.length){host.innerHTML='<p class="muted">No accounts configured yet.</p>';return}
- host.innerHTML=allAccounts.map(a=>{const ids=accountRules.filter(r=>r.account_id===a.id).map(r=>r.account_identifier).filter(Boolean);return '<article class="account-manager-card '+(a.is_active?"":"is-archived")+'"><div class="account-card-top"><div><b>'+esc(a.account_name)+'</b><small>'+esc((a.account_type||"bank").replace(/^./,c=>c.toUpperCase()))+(a.last_four?" · •••• "+esc(a.last_four):"")+'</small></div><span class="account-state">'+(a.is_active?"Active":"Archived")+'</span></div><label>SMS identifier<input data-account-identifier="'+a.id+'" value="'+esc(ids[0]||"")+'" placeholder="X3142" '+(a.is_active?"":"disabled")+'></label><div class="account-card-actions">'+(a.is_active?'<button type="button" data-save-account-map="'+a.id+'">Save mapping</button><button type="button" class="secondary-action" data-archive-account="'+a.id+'">Archive</button>':'<button type="button" data-unarchive-account="'+a.id+'">Unarchive</button>')+'</div>'+(ids.length>1?'<small>Additional identifiers: '+ids.slice(1).map(esc).join(", ")+'</small>':"")+'</article>'}).join("");
- document.querySelectorAll("[data-save-account-map]").forEach(btn=>btn.onclick=async()=>{const id=btn.dataset.saveAccountMap,input=document.querySelector('[data-account-identifier="'+id+'"]'),identifier=(input.value.trim().match(/\d+/g)||[]).join("");if(!identifier){alert("Enter the identifier shown in your bank SMS.");return}btn.disabled=true;try{const sender="__account__:"+identifier;const {data:existing,error:findError}=await sb.from("sms_capture_account_rules").select("id,account_id").eq("user_id",user.id).eq("sender",sender).maybeSingle();if(findError)throw findError;if(existing&&existing.account_id!==id)throw new Error("This SMS identifier is already linked to another account.");const {error}=await sb.from("sms_capture_account_rules").upsert({user_id:user.id,sender,account_identifier:identifier,account_id:id},{onConflict:"user_id,sender"});if(error)throw error;await loadMappings();$("accountLoadStatus").textContent="SMS mapping saved.";$("accountLoadStatus").className="status success"}catch(e){alert("Could not save mapping: "+(e.message||String(e)))}finally{btn.disabled=false}});
- document.querySelectorAll("[data-archive-account],[data-unarchive-account]").forEach(btn=>btn.onclick=async()=>{const arch=btn.hasAttribute("data-archive-account"),id=arch?btn.dataset.archiveAccount:btn.dataset.unarchiveAccount;if(arch&&!confirm("Archive this account? Its Cash Book history and transactions will remain unchanged. You can unarchive it later."))return;btn.disabled=true;try{const {data,error}=await sb.from("bank_accounts").update({is_active:!arch,updated_at:new Date().toISOString()}).eq("id",id).eq("user_id",user.id).eq("is_active",arch).select("id,is_active").maybeSingle();if(error)throw error;if(!data)throw new Error("Account status was not changed. Refresh and try again.");await loadAccounts();await loadMappings()}catch(e){alert("Account status update failed: "+(e.message||String(e)))}finally{btn.disabled=false}});
+ const pencil='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>';
+ const archive='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v12h14V8M10 12h4"/></svg>';
+ const restore='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4M8 3 5 6l3 3"/></svg>';
+ host.innerHTML=allAccounts.map(a=>{
+  const rules=accountRules.filter(r=>r.account_id===a.id);
+  const mappingHtml=rules.length?rules.map(r=>'<div class="mapping-row" data-mapping-row="'+r.id+'"><span class="mapping-identifier">'+esc(r.account_identifier)+'</span><span class="mapping-arrow">→</span><span class="mapping-account">'+esc(a.account_name)+'</span>'+(a.is_active?'<button type="button" class="icon-button edit-mapping-button" data-edit-map="'+r.id+'" title="Edit mapping" aria-label="Edit mapping">'+pencil+'</button>':'')+'</div>').join(""):'<div class="mapping-empty">No SMS identifier mapped</div>';
+  return '<article class="account-manager-card '+(a.is_active?"":"is-archived")+'"><div class="account-card-top"><div><b>'+esc(a.account_name)+'</b><small>'+esc((a.account_type||"bank").replace(/^./,c=>c.toUpperCase()))+(a.last_four?" · •••• "+esc(a.last_four):"")+'</small></div><div class="account-card-tools"><span class="account-state">'+(a.is_active?"Active":"Archived")+'</span><button type="button" class="icon-button archive-icon-button" data-'+(a.is_active?"archive":"unarchive")+'-account="'+a.id+'" title="'+(a.is_active?"Archive account":"Unarchive account")+'" aria-label="'+(a.is_active?"Archive account":"Unarchive account")+'">'+(a.is_active?archive:restore)+'</button></div></div><div class="account-mappings"><div class="account-mappings-title">SMS identifier mappings</div>'+mappingHtml+(a.is_active?'<button type="button" class="add-mapping-link" data-add-map="'+a.id+'">＋ Add identifier</button>':'')+'</div></article>';
+ }).join("");
+ document.querySelectorAll("[data-edit-map],[data-add-map]").forEach(btn=>btn.onclick=()=>{
+  const row=btn.closest(".mapping-row")||btn.closest(".account-mappings");
+  const isNew=btn.hasAttribute("data-add-map"),accountId=isNew?btn.dataset.addMap:null,mappingId=isNew?null:btn.dataset.editMap;
+  const current=accountRules.find(r=>r.id===mappingId);
+  if(!isNew&&!current)return;
+  const selectedAccount=isNew?accountId:current.account_id;
+  const currentIdentifier=isNew?"":current.account_identifier;
+  const options=accounts.map(a=>'<option value="'+a.id+'" '+(a.id===selectedAccount?"selected":"")+'>'+esc(a.account_name)+'</option>').join("");
+  row.innerHTML='<div class="mapping-edit-form"><label>SMS identifier<input data-edit-identifier value="'+esc(currentIdentifier)+'" placeholder="X3142" inputmode="text"></label><label>Cash Book account<select data-edit-account>'+options+'</select></label><div class="mapping-edit-actions"><button type="button" data-save-map="'+(mappingId||"new")+'" data-new-account="'+(accountId||"")+'">Save</button><button type="button" class="quiet-button" data-cancel-map>Cancel</button></div></div>';
+  row.querySelector("[data-cancel-map]").onclick=()=>renderAccountManager();
+  row.querySelector("[data-save-map]").onclick=async saveBtn=>{
+   const identifier=(row.querySelector("[data-edit-identifier]").value.trim().match(/\d+/g)||[]).join("");
+   const targetAccount=row.querySelector("[data-edit-account]").value;
+   if(!identifier){alert("Enter the SMS account identifier.");return}
+   if(!targetAccount){alert("Select a Cash Book account.");return}
+   saveBtn.disabled=true;
+   try{
+    const sender="__account__:"+identifier;
+    const {data:duplicate,error:lookupError}=await sb.from("sms_capture_account_rules").select("id,account_id").eq("user_id",user.id).eq("sender",sender).maybeSingle();
+    if(lookupError)throw lookupError;
+    if(duplicate&&duplicate.id!==mappingId)throw new Error("This SMS identifier is already mapped. Edit the existing mapping instead.");
+    const payload={user_id:user.id,sender,account_identifier:identifier,account_id:targetAccount};
+    const result=isNew?await sb.from("sms_capture_account_rules").insert(payload):await sb.from("sms_capture_account_rules").update({sender,account_identifier:identifier,account_id:targetAccount}).eq("id",mappingId).eq("user_id",user.id);
+    if(result.error)throw result.error;
+    await loadMappings();
+    $("accountLoadStatus").textContent="SMS mapping saved.";
+    $("accountLoadStatus").className="status success";
+   }catch(error){alert("Could not save mapping: "+(error?.message||String(error)))}finally{saveBtn.disabled=false}
+  };
+ });
+ document.querySelectorAll("[data-archive-account],[data-unarchive-account]").forEach(btn=>btn.onclick=async()=>{
+  const arch=btn.hasAttribute("data-archive-account"),id=arch?btn.dataset.archiveAccount:btn.dataset.unarchiveAccount;
+  if(arch&&!confirm("Archive this account? Its Cash Book history and transactions will remain unchanged. You can unarchive it later."))return;
+  btn.disabled=true;
+  try{const {data,error}=await sb.from("bank_accounts").update({is_active:!arch,updated_at:new Date().toISOString()}).eq("id",id).eq("user_id",user.id).eq("is_active",arch).select("id,is_active").maybeSingle();if(error)throw error;if(!data)throw new Error("Account status was not changed. Refresh and try again.");await loadAccounts();await loadMappings()}
+  catch(e){alert("Account status update failed: "+(e.message||String(e)))}
+  finally{btn.disabled=false}
+ });
 }
 
 function cleanParticular(description,direction,accountIdentifier){const raw=String(description||"").replace(/\s+/g," ").trim();if(!raw)return direction==="in"?"Bank Credit":"Bank Debit";const merchantMatch=raw.match(/(?:at|to|towards|for)\s+([A-Za-z0-9 &.'*-]{2,50}?)(?=\s+(?:on|dated|ref(?:erence)?|upi|txn|transaction|\*|\d{2}[/-])|[.,;]|$)/i);if(merchantMatch){const merchant=merchantMatch[1].trim().replace(/\s+/g," ");if(merchant&&!/^(your account|account|a\/c|the account)$/i.test(merchant))return merchant;}const looksLikeFullBankAlert=/^(dear customer[, ]*)?(your )?(account|a\/c)\s*[*x\d-]+/i.test(raw)&&/\b(credited|debited|credit|debit)\b/i.test(raw);if(looksLikeFullBankAlert||raw.length>65)return direction==="in"?"Bank Credit":"Bank Debit";return raw;}
