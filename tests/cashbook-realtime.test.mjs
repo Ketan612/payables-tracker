@@ -18,6 +18,6 @@ test("Cash Book live updates are user-scoped, reconnect-safe, and cleaned up", (
 });
 test("Cash Book realtime deployment invalidates browser and service-worker shell caches", () => {
   assert.ok(cashbookHtml.includes("cashbook.js?v=cashbook-realtime-20261203"));
-  assert.ok(serviceWorker.includes("payables-shell-v13-sms-mapping-list"));
+  assert.ok(serviceWorker.includes("payables-shell-v16-token-button-match-links"));
   assert.ok(serviceWorker.includes("cashbook.js?v=cashbook-realtime-20261203"));
 });
