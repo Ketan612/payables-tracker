@@ -112,7 +112,6 @@ jobs:
       - name: Run production read-only browser smoke
         run: npx playwright test tests/e2e/production-readonly-smoke.spec.ts --project=chromium
 
-# Production browser coverage is deliberately read-only. PostgREST mutations
-# (POST/PUT/PATCH/DELETE, including RPC calls) are blocked in the browser test.
-# The write-based E2E suite remains disabled until runtime backend isolation and
-# verified cleanup are implemented. Main runs remain manual via workflow_dispatch.
+# The write-based acceptance suite runs only on the isolated Issue 62 branch and
+# uses the dedicated E2E account plus a unique per-run SMS reference. Main-branch
+# production browser coverage remains read-only and manual via workflow_dispatch.
