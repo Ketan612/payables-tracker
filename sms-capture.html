@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SMS Capture Settings</title><link rel="stylesheet" href="sms-capture.css?v=sms-token-panel-autosize-20261204"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="./session-policy.js?v=mobile-session-20261127b"></script>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SMS Capture Settings</title><link rel="stylesheet" href="sms-capture.css?v=sms-token-buttons-match-links-20261204"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="./session-policy.js?v=mobile-session-20261127b"></script>
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./icons/payables-tracker.svg" type="image/svg+xml">
   <meta name="theme-color" content="#101827">
@@ -9,7 +9,7 @@
 <div class="setup-step">
   <span class="setup-step-number">1</span>
   <div><b>Generate your capture token</b><p>Generate a secure token. Copy it and use it in the next step.</p>
-    <div class="step-token-panel"><button id="generateToken" type="button">Generate new token</button><p id="tokenStatus" class="status" role="status" aria-live="polite"></p><div id="tokenBox" hidden><input id="tokenValue" readonly><button id="copyToken" type="button">Copy token</button><p class="warn">Copy this now. The stored version is hashed and cannot be recovered later.</p></div></div>
+    <div class="token-setup-actions"><button id="generateToken" class="setup-link token-action-button" type="button">＋ Generate new token</button><p id="tokenStatus" class="status" role="status" aria-live="polite"></p><div id="tokenBox" hidden><input id="tokenValue" readonly><button id="copyToken" class="setup-link token-action-button" type="button">＋ Copy token</button><p class="warn">Copy this now. The stored version is hashed and cannot be recovered later.</p></div></div>
   </div>
 </div>
 <div class="setup-step">

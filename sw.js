@@ -1,4 +1,4 @@
-const CACHE_NAME = "payables-shell-v15-token-panel-autosize";
+const CACHE_NAME = "payables-shell-v16-token-button-match-links";
 const SHELL_ASSETS = [
   "./offline.html",
   "./manifest.json",
@@ -9,7 +9,7 @@ const SHELL_ASSETS = [
   "./app.js",
   "./cashbook.css?v=smart-particulars-20261127",
   "./cashbook.js?v=cashbook-realtime-20261203",
-  "./sms-capture.css?v=sms-token-panel-autosize-20261204",
+  "./sms-capture.css?v=sms-token-buttons-match-links-20261204",
   "./sms-capture.js?v=sms-token-step-account-list-20261204",
   "./sms-admin.js",
   "./pwa.js",
