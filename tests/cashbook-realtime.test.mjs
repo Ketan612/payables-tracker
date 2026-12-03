@@ -5,7 +5,7 @@ const cashbook = await readFile(new URL("../cashbook.js", import.meta.url), "utf
 test("Cash Book live updates are user-scoped, reconnect-safe, and cleaned up", () => {
   assert.match(cashbook, /table:"cash_movements",filter/);
   assert.match(cashbook, /table:"cashbook_opening_balances",filter/);
-  assert.match(cashbook, /filter="user_id=eq\\."+u\\.id/);
+  assert.ok(cashbook.includes('const filter="user_id=eq."+u.id'));
   assert.match(cashbook, /status==="SUBSCRIBED"\)scheduleCashbookRefresh\(\)/);
   assert.match(cashbook, /setInterval\(\(\)=>\{if\(document\.visibilityState==="visible"\)entries\(\)/);
   assert.match(cashbook, /document\.addEventListener\("visibilitychange",handleCashbookVisibility\)/);
