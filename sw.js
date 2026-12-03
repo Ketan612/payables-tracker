@@ -1,4 +1,4 @@
-const CACHE_NAME = "payables-shell-v10-smart-particulars";
+const CACHE_NAME = "payables-shell-v11-cashbook-realtime";
 const SHELL_ASSETS = [
   "./offline.html",
   "./manifest.json",
@@ -8,7 +8,7 @@ const SHELL_ASSETS = [
   "./styles.css",
   "./app.js",
   "./cashbook.css?v=smart-particulars-20261127",
-  "./cashbook.js?v=smart-particulars-20261127",
+  "./cashbook.js?v=cashbook-realtime-20261203",
   "./sms-capture.css",
   "./sms-capture.js?v=smart-particulars-20261127",
   "./sms-admin.js",

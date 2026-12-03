@@ -98,7 +98,7 @@ test("SMS review frontend invalidates stale service-worker and script caches", a
   );
   assert.match(
     serviceWorker,
-    /const CACHE_NAME = "payables-shell-v10-smart-particulars";/,
+    /const CACHE_NAME = "payables-shell-v11-cashbook-realtime";/,
     "service worker cache version must change so old shell caches are retired",
   );
 });
