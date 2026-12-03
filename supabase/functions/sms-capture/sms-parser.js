@@ -6,8 +6,11 @@ const narrationEnd = /(?=\s+(?:ref(?:erence)?\s*(?:no\.?|number)?|refno|utr|upi\
 function extractCounterparty(text, direction) {
   // Bank narration sometimes appends the beneficiary as "; NAME credited/debited".
   // This explicit counterparty marker takes precedence over later security phone numbers.
-  const bankCounterparty = text.match(/(?:^|[;,])\s*([A-Z][A-Z0-9 ._'&-]{1,55}?)\s+(?:credited|debited)\b/i);
-  if (bankCounterparty && isMerchantCandidate(bankCounterparty[1].trim())) return bankCounterparty[1].trim().replace(/[. ]+$/, "");
+  const bankCounterpartyPattern = /(?:^|[;,])\s*([A-Z][A-Z0-9 ._'&-]{1,55}?)\s+(?:credited|debited)\b/gi;
+  for (const bankCounterparty of text.matchAll(bankCounterpartyPattern)) {
+    const candidate = bankCounterparty[1].trim().replace(/[. ]+$/, "");
+    if (isMerchantCandidate(candidate)) return candidate;
+  }
 
   const patterns = direction === "in" ? [
     /\b(?:trf|transfer|transferred)\s+from\s+([A-Z0-9][A-Z0-9 ._'&()/+-]{1,70}?)(?=\s+(?:ref(?:erence)?\s*(?:no\.?|number)?|refno|utr|upi|imps|neft|rtgs|on\s+date|dated|value\s+date|available\s+balance|call\s+|sms\s+block)\b|[.;]|$)/i,
