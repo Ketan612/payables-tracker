@@ -5,24 +5,21 @@
 </head><body><main><header><a href="cashbook.html">← Cash Book</a><h1>SMS Capture</h1><p>Forward bank transaction SMS and automatically record them in the right Cash Book.</p><div class="session-identity"><span>Signed in as <b id="signedInEmail">Verifying session…</b></span><button type="button" id="smsLogout">Log out</button></div></header><section id="firstTimeSetup" class="setup-wizard">
 <h2>Set up iPhone Shortcuts</h2>
 <p class="muted">Complete these one-time steps to connect bank SMS and daily particulars review with Payables Tracker.</p>
+<section class="capture-token-section"><div class="capture-token-heading"><div><h2>Capture token</h2><p class="muted">Generate a token here, then paste it once into the Save File Shortcut. Active tokens can be revoked below.</p></div></div><div class="capture-token-controls"><button id="generateToken" type="button">Generate new token</button><p id="tokenStatus" class="status" role="status" aria-live="polite"></p><div id="tokenBox" hidden><input id="tokenValue" readonly><button id="copyToken" type="button">Copy token</button><p class="warn">Copy this now. The stored version is hashed and cannot be recovered later.</p></div><div id="tokens"></div></div></section>
 <div class="setup-step">
   <span class="setup-step-number">1</span>
-  <div><b>Generate and copy your token</b><p>Generate it here, then copy it into the Save File Shortcut. The token is shown only once.</p><div class="step-token-panel"><button id="generateToken" type="button">Generate new token</button><p id="tokenStatus" class="status" role="status" aria-live="polite"></p><div id="tokenBox" hidden><input id="tokenValue" readonly><button id="copyToken" type="button">Copy token</button><p class="warn">Copy this now. The stored version is hashed and cannot be recovered later.</p></div><div id="tokens"></div></div></div>
-</div>
-<div class="setup-step">
-  <span class="setup-step-number">2</span>
   <div><b>Save your token on this iPhone</b><p>Add the shortcut and run it once. Paste the token when asked. The other shortcuts will read it from this saved file.</p>
     <a class="setup-link" href="https://www.icloud.com/shortcuts/2116528f970c4895a9d7538440928c12" target="_blank" rel="noopener noreferrer"><span>＋</span> Add Save File Shortcut <span class="setup-link-arrow">↗</span></a>
   </div>
 </div>
 <div class="setup-step">
-  <span class="setup-step-number">3</span>
+  <span class="setup-step-number">2</span>
   <div><b>Capture Financial Messages</b><p>Add this shortcut. It automatically reads the saved token—no need to enter it again. Then configure your iPhone Message automation to run it for bank transaction alerts.</p>
     <a class="setup-link" href="https://www.icloud.com/shortcuts/eb4b4b54c0e949258e21d8a98fca4303" target="_blank" rel="noopener noreferrer"><span>＋</span> Add Capture Financial Messages <span class="setup-link-arrow">↗</span></a>
   </div>
 </div>
 <div class="setup-step">
-  <span class="setup-step-number">4</span>
+  <span class="setup-step-number">3</span>
   <div><b>Review Particulars</b><p>Add the daily review shortcut. It also reads the saved token automatically, so no token entry is required.</p>
     <a class="setup-link" href="https://www.icloud.com/shortcuts/a2b193260d56411fa0132e949fd26038" target="_blank" rel="noopener noreferrer"><span>＋</span> Add Review Particulars Shortcut <span class="setup-link-arrow">↗</span></a>
   </div>
