@@ -3,17 +3,41 @@
   <link rel="icon" href="./icons/payables-tracker.svg" type="image/svg+xml">
   <meta name="theme-color" content="#101827">
 </head><body><main><header><a href="cashbook.html">← Cash Book</a><h1>SMS Capture</h1><p>Forward bank transaction SMS and automatically record them in the right Cash Book.</p><div class="session-identity"><span>Signed in as <b id="signedInEmail">Verifying session…</b></span><button type="button" id="smsLogout">Log out</button></div></header><section id="firstTimeSetup" class="setup-wizard">
-<h2>Set up iPhone SMS capture</h2>
-<p class="muted">One-time setup for a new iPhone. Your existing automatic SMS capture keeps working; the daily particulars review is a separate shortcut.</p>
-<ol class="setup-steps">
-<li><b>Generate your private token</b><p>Tap Generate new token below, then copy it. Never share it or include it in a screenshot.</p></li>
-<li><b>Run Save File once</b><p>Open the supplied Save File Shortcut, enter your token when prompted, and let it create the Payables Tracker folder and save the token. No manual folder creation is needed.</p></li>
-<li><b>Set up Capture Financial Messages</b><p>Open the supplied capture Shortcut, keep the Bearer Authorization header and capture request configured, then create a Personal Automation → Message on your iPhone to run it automatically.</p></li>
-<li><b>Map your bank account</b><p>Add the account identifier shown in your bank SMS to the Cash Book account below.</p></li>
-<li><b>Test one transaction SMS</b><p>Send a genuine low-value transaction alert through the automation, then confirm it appears in the SMS inbox or Cash Book.</p></li>
-</ol>
-<div class="setup-actions"><a class="setup-link" href="https://www.icloud.com/shortcuts/2116528f970c4895a9d7538440928c12" target="_blank" rel="noopener noreferrer">Add Save File Shortcut</a><a class="setup-link" href="https://www.icloud.com/shortcuts/eb4b4b54c0e949258e21d8a98fca4303" target="_blank" rel="noopener noreferrer">Add Capture Financial Messages Shortcut</a></div>
-<p class="warn"><b>Security:</b> the shared Capture Shortcut uses a placeholder. Replace it with your own private token in the existing Bearer Authorization value; never share your personal token. Create the Message Personal Automation on your iPhone; a website cannot install or enable it for you.</p>
+<h2>Set up iPhone Shortcuts</h2>
+<p class="muted">Complete these one-time steps to connect bank SMS and daily particulars review with Payables Tracker.</p>
+<div class="setup-step">
+  <span class="setup-step-number">1</span>
+  <div><b>Generate and copy your token</b><p>Use <b>Generate new token</b> in the Capture Token section below. Copy it immediately—the token is displayed only once. If you miss it, generate a new token.</p></div>
+</div>
+<div class="setup-step">
+  <span class="setup-step-number">2</span>
+  <div><b>Save your token on this iPhone</b><p>Add the shortcut and run it once. Paste the token when asked. The other shortcuts will read it from this saved file.</p>
+    <a class="setup-link" href="https://www.icloud.com/shortcuts/2116528f970c4895a9d7538440928c12" target="_blank" rel="noopener noreferrer"><span>＋</span> Add Save File Shortcut <span class="setup-link-arrow">↗</span></a>
+  </div>
+</div>
+<div class="setup-step">
+  <span class="setup-step-number">3</span>
+  <div><b>Capture Financial Messages</b><p>Add this shortcut. It automatically reads the saved token—no need to enter it again. Then configure your iPhone Message automation to run it for bank transaction alerts.</p>
+    <a class="setup-link" href="https://www.icloud.com/shortcuts/eb4b4b54c0e949258e21d8a98fca4303" target="_blank" rel="noopener noreferrer"><span>＋</span> Add Capture Financial Messages <span class="setup-link-arrow">↗</span></a>
+  </div>
+</div>
+<div class="setup-step">
+  <span class="setup-step-number">4</span>
+  <div><b>Review Particulars</b><p>Add the daily review shortcut. It also reads the saved token automatically, so no token entry is required.</p>
+    <p class="shortcut-link-pending">Shortcut link to be connected.</p>
+  </div>
+</div>
+<p class="warn"><b>Security:</b> Keep your token private. Only select bank transaction messages for automation; never forward OTPs, login codes, or promotional messages.</p>
+</section>
+<section class="account-map-guide">
+  <div class="guide-heading"><span class="guide-icon">↗</span><div><h2>Account Mapping Guide</h2><p class="muted">Link the account identifier in your bank SMS to the correct Cash Book account.</p></div></div>
+  <ol>
+    <li><b>Find the identifier in your SMS</b><span>For example, in “A/C X3142 debited…”, the identifier is <code>X3142</code>.</span></li>
+    <li><b>Enter the identifier</b><span>In Account Identifier Mappings below, enter <code>X3142</code> (or the identifier shown by your bank).</span></li>
+    <li><b>Select the matching Cash Book account</b><span>Choose the bank account that ends with the same digits.</span></li>
+    <li><b>Save mapping</b><span>Tap Save mapping. Repeat for each bank account or SMS identifier you use.</span></li>
+  </ol>
+  <p class="guide-note">Tip: The identifier in the SMS takes priority over sender-based mapping. Make sure you link it to the correct account before enabling automatic capture.</p>
 </section>
 <section><h2>Capture token</h2><p class="muted">Generate a token for iPhone Shortcuts. It is shown only once; copy and store it safely.</p><button id="generateToken">Generate new token</button><p id="tokenStatus" class="status" role="status" aria-live="polite"></p><div id="tokenBox" hidden><input id="tokenValue" readonly><button id="copyToken">Copy</button><p class="warn">Copy this now. The stored version is hashed and cannot be recovered later.</p></div><div id="tokens"></div><div class="reminder-preference"><label class="reminder-toggle"><input type="checkbox" id="emailReminderEnabled" disabled><span><b>Email pending-review reminders</b><small>Receive a daily email only when SMS transactions are waiting for review. This never approves or posts transactions.</small></span></label><button type="button" id="saveEmailReminder" disabled>Save reminder preference</button><p id="emailReminderStatus" class="status" role="status" aria-live="polite">Loading reminder preference…</p></div></section><section><h2>Account identifier mappings</h2><p class="muted">Identifier extracted from the SMS (e.g. X3142) takes priority over sender mapping.</p><form id="mappingForm"><p id="accountLoadStatus" class="status" role="status" aria-live="polite"></p><label>Identifier<input id="identifier" placeholder="X3142" required></label><label>Cash Book account<select id="mapAccount" required></select></label><button type="submit">Save mapping</button></form><div id="mappings"></div></section></main><script src="sms-capture.js?v=sms-admin-session-20261127b"></script>  <script src="./pwa.js" defer></script>
 </body></html>
