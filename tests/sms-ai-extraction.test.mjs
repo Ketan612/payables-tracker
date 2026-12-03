@@ -6,7 +6,7 @@ const env = { get: (key) => key === "GEMINI_API_KEY" ? "test-key" : key === "GEM
 const payload = (data) => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(data) }] } }] });
 const sample = {
   transaction_type: "debit", amount: 9140, currency: "INR", transaction_date: "2026-11-21",
-  counterparty: "CHETAN RAVINDRA", merchant: "CHETAN RAVINDRA", account_identifier: "157",
+  counterparty: "CHETAN RAVINDRA", merchant: "CHETAN RAVINDRA", purpose: null, account_identifier: "157",
   payment_method: "UPI", reference_number: "750372998883", confidence: 0.99,
   direction_evidence: "Acct XX157 debited"
 };
@@ -69,5 +69,21 @@ test("Gemini key is required and no provider call is made when absent", async ()
     const result = await extractSmsWithAI("masked SMS", deterministic, { get: () => undefined });
     assert.equal(result.enabled, false);
     assert.match(result.error, /not configured/);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+
+test("Gemini extracts transfer purpose separately from counterparty", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (_url, init) => {
+    const request = JSON.parse(init.body);
+    assert.match(request.contents[0].parts[0].text, /purpose/);
+    return new Response(JSON.stringify(payload({ ...sample, counterparty: "Ketan", merchant: "Ketan", purpose: "Monthly Expense" })), { status: 200 });
+  };
+  try {
+    const result = await extractSmsWithAI("A/c XX3142 debited Rs 780 trf to Ketan - Monthly Expense", deterministic, env);
+    assert.equal(result.result.counterparty, "Ketan");
+    assert.equal(result.result.merchant, "Ketan");
+    assert.equal(result.result.purpose, "Monthly Expense");
   } finally { globalThis.fetch = originalFetch; }
 });
