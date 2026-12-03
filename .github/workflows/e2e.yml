@@ -2,7 +2,7 @@ name: Payables Tracker E2E
 
 on:
   push:
-    branches-ignore: ["main"]
+    branches: ["main"]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -90,6 +90,26 @@ jobs:
       - name: Run full Issue 62 acceptance suite
         run: npx playwright test tests/e2e/admin-sms-cleanup-ui.spec.ts --project=chromium
 
+  production-sms-readonly-smoke:
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    needs: safe-regressions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      CAPTURE_URL: https://magxbczgrxeypryjborr.supabase.co/functions/v1/sms-capture/capture
+      CAPTURE_TOKEN: ${{ secrets.TEST_SMS_CAPTURE_TOKEN }}
+    steps:
+      - name: Validate read-only capture token
+        run: test -n "$CAPTURE_TOKEN"
+      - name: Verify incoming bank SMS parsing without writing a transaction
+        run: |
+          set -euo pipefail
+          sms_ref="$GITHUB_RUN_ID"
+          payload="$(jq -n --arg ref "$sms_ref" '{sender:"SBI",message:("A/C X3142 credited by 5.00 on date 03Dec26 trf from Arihant Vinod Bokadiya Refno " + $ref)}')"
+          response="$(curl -sS --fail-with-body -X POST "${CAPTURE_URL%/capture}/dry-run" -H "Authorization: Bearer $CAPTURE_TOKEN" -H "Content-Type: application/json" --data "$payload")"
+          printf '%s' "$response" | jq '{mode,writes_performed,ai_extraction_status,deterministic,final,error}'
+          printf '%s' "$response" | jq -e --arg ref "$sms_ref" '.ok == true and .mode == "dry_run" and .writes_performed == false and .deterministic.amount == 5 and .deterministic.direction == "in" and .deterministic.date == "2026-12-03" and .deterministic.account_identifier == "3142" and .deterministic.reference_number == $ref and .deterministic.description == "Arihant Vinod Bokadiya"' >/dev/null
+
   production-readonly-smoke:
     if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
     needs: safe-regressions
@@ -112,6 +132,6 @@ jobs:
       - name: Run production read-only browser smoke
         run: npx playwright test tests/e2e/production-readonly-smoke.spec.ts --project=chromium
 
-# The write-based acceptance suite runs only on the isolated Issue 62 branch and
-# uses the dedicated E2E account plus a unique per-run SMS reference. Main-branch
-# production browser coverage remains read-only and manual via workflow_dispatch.
+# The write-based acceptance suite runs only on the isolated Issue 62 branch.
+# Main-branch SMS verification is read-only and uses the dedicated capture token.
+# Production browser coverage remains read-only and manual via workflow_dispatch.
