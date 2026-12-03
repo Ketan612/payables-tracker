@@ -14,3 +14,33 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 
 /* Keep iPhone setup instructions and download links clearly separated on every viewport. */
 .setup-steps li{display:grid;gap:4px;min-width:0}.setup-steps li>b{display:block;line-height:1.35}.setup-steps li>p{display:block;margin:0;color:#607086;font-size:13px;line-height:1.5;overflow-wrap:anywhere}.setup-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:10px}.setup-link{display:flex;width:100%;min-width:0;white-space:normal;text-align:center;line-height:1.35;overflow-wrap:anywhere}.setup-actions .setup-link+.setup-link{margin:0}@media(max-width:540px){.setup-actions{grid-template-columns:minmax(0,1fr)}.setup-link{min-height:46px}}
+
+
+/* Refined iPhone shortcut setup cards and account-mapping guide */
+.setup-wizard{background:linear-gradient(180deg,#f8fbff 0%,#fff 100%);border:1px solid #dce7f4;padding:20px}
+.setup-wizard>h2{font-size:20px;letter-spacing:-.25px}
+.setup-wizard>.muted{margin:0 0 18px;line-height:1.5}
+.setup-step{display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;padding:14px 0;border-top:1px solid #e8eef5;align-items:start}
+.setup-step-number{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#e8f0ff;color:#2459d3;font-size:13px;font-weight:800}
+.setup-step>div{min-width:0;display:grid;gap:5px}
+.setup-step>div>b{font-size:14px;color:#17283f;line-height:1.35}
+.setup-step>div>p{margin:0;color:#607086;font-size:13px;line-height:1.5}
+.setup-link{display:flex;align-items:center;justify-content:space-between;gap:10px;width:min(100%,390px);min-height:48px;margin-top:8px;padding:11px 14px;border-radius:11px;background:linear-gradient(135deg,#172f50,#2459a6);color:#fff;text-decoration:none;font-size:14px;font-weight:750;box-shadow:0 5px 12px rgba(31,74,132,.16);transition:transform .15s ease,box-shadow .15s ease}
+.setup-link:hover{transform:translateY(-1px);box-shadow:0 7px 16px rgba(31,74,132,.22)}
+.setup-link:focus-visible{outline:3px solid #9bbcff;outline-offset:3px}
+.setup-link>span:first-child{font-size:20px;line-height:1;font-weight:500}
+.setup-link .setup-link-arrow{margin-left:auto;font-size:15px;opacity:.8}
+.shortcut-link-pending{margin-top:4px!important;color:#7b8796!important;font-size:12px!important;font-style:italic}
+.account-map-guide{border:1px solid #dce5ef;background:#fff}
+.guide-heading{display:flex;align-items:flex-start;gap:12px}
+.guide-heading h2{margin:0 0 4px}
+.guide-heading .muted{margin:0;line-height:1.45}
+.guide-icon{width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;border-radius:10px;background:#edf4ff;color:#2459a6;font-size:18px;font-weight:800}
+.account-map-guide ol{list-style:none;counter-reset:mapstep;padding:0;margin:16px 0 12px;display:grid;gap:12px}
+.account-map-guide li{counter-increment:mapstep;display:grid;grid-template-columns:26px minmax(0,1fr);column-gap:9px;align-items:start}
+.account-map-guide li:before{content:counter(mapstep);width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:#eef3f8;color:#344b67;font-size:12px;font-weight:800}
+.account-map-guide li b{display:block;font-size:13px;color:#24364b;line-height:1.35}
+.account-map-guide li span{grid-column:2;color:#66768a;font-size:12px;line-height:1.5;margin-top:2px}
+.account-map-guide code{background:#eef3f8;padding:2px 5px;border-radius:5px;color:#28466a;font-size:12px}
+.guide-note{margin:12px 0 0;padding:10px 12px;border-radius:9px;background:#f3f7fc;color:#566b83;font-size:12px;line-height:1.5}
+@media(max-width:540px){.setup-wizard,.account-map-guide{padding:15px}.setup-link{width:100%;max-width:none}.setup-step{gap:9px;padding:12px 0}}
