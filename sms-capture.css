@@ -67,3 +67,31 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .step-token-panel #tokenBox{display:grid;gap:7px}
 .step-token-panel #tokenBox[hidden]{display:none}
 @media(max-width:540px){.account-manager-card{padding:10px}.mapping-row{min-height:30px}.capture-token-section{margin-top:12px}}
+
+
+/* Four distinct iPhone setup actions: token generation is not the Save File step. */
+.setup-step{grid-template-columns:30px minmax(0,1fr);gap:10px;padding:13px 0}
+.setup-step-number{width:28px;height:28px}
+.step-token-panel{padding:10px;border:1px solid #dce6f2;border-radius:11px;background:#f5f8fc;display:grid;gap:8px}
+.step-token-panel>button{width:100%;justify-self:stretch}
+.step-token-panel #tokenBox{display:grid;gap:8px}
+.step-token-panel #tokenBox[hidden]{display:none}
+.step-token-panel #tokenValue{width:100%;font-family:ui-monospace,monospace;font-size:13px}
+.setup-step .setup-link{margin-top:8px}
+
+/* Account manager is a compact ledger-style list, not separate account cards. */
+.account-list-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 2px;border-bottom:1px solid #e7edf3;min-width:0}
+.account-list-row:last-child{border-bottom:0}
+.account-list-row.is-archived{background:#f8f9fb;opacity:.72}
+.account-list-row .account-mappings{display:flex;flex:1;flex-direction:column;gap:3px;min-width:0;border:0;padding:0}
+.account-list-row .mapping-row{display:flex;align-items:center;gap:6px;min-height:34px;padding:0;border:0;background:transparent;min-width:0}
+.mapping-account-name{font-size:14px;font-weight:700;color:#24364b;overflow-wrap:anywhere}
+.mapping-separator{color:#8b98a8;font-size:13px}
+.account-list-row .mapping-identifier{font-size:13px;font-weight:600;color:#5c6d82}
+.account-list-row .mapping-empty{font-size:12px;color:#8995a5}
+.account-row-tools{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.account-row-tools .icon-button,.account-list-row .mapping-row .icon-button{width:32px;height:32px;min-width:32px;padding:6px;border-radius:9px}
+.account-list-row .mapping-edit-form{width:100%}
+.account-list-row .add-mapping-link{padding:2px 0;text-align:left;font-size:12px}
+.account-list-heading{margin-top:16px}
+@media(max-width:540px){.account-list-row{gap:7px;padding:10px 0}.mapping-account-name{font-size:13px}.account-row-tools .icon-button,.account-list-row .mapping-row .icon-button{width:30px;height:30px;min-width:30px}.account-list-row .mapping-row{gap:5px}}
