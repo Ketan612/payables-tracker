@@ -28,6 +28,8 @@ jobs:
         run: node --test tests/sms-parser.test.mjs tests/sms-ai-extraction.test.mjs tests/sms-event-traceability.test.mjs tests/sms-review-reconciliation.test.mjs tests/smart-particulars-flow.test.mjs tests/daily-particulars-immediate-save.test.mjs
 
   sms-capture-test:
+    outputs:
+      sms_date: ${{ steps.capture.outputs.sms_date }}
     if: ${{ github.ref == 'refs/heads/issue-62-sms-capture-e2e' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -38,9 +40,11 @@ jobs:
       - name: Validate test secret exists
         run: test -n "$CAPTURE_TOKEN"
       - name: Send isolated test SMS
+        id: capture
         run: |
           set -euo pipefail
           sms_date="$(date -u +%d%b%y)"
+          echo "sms_date=$sms_date" >> "$GITHUB_OUTPUT"
           sms_ref="$GITHUB_RUN_ID"
           payload="$(jq -n --arg date "$sms_date" --arg ref "$sms_ref" '{sender:"SBI",message:("Dear UPI user A/C X7319 debited by 19.00 on " + $date + " trf to E2E SMS Capture Verification UPI Ref No " + $ref + ".")}')"
           dry_run="$(curl -sS --fail-with-body -X POST "${CAPTURE_URL%/capture}/dry-run" -H "Authorization: Bearer $CAPTURE_TOKEN" -H "Content-Type: application/json" --data "$payload")"
@@ -60,17 +64,30 @@ jobs:
       BASE_URL: https://payables-tracker-ten.vercel.app
       ADMIN_USER_EMAIL: ${{ secrets.ADMIN_USER_EMAIL }}
       ADMIN_USER_PASSWORD: ${{ secrets.ADMIN_USER_PASSWORD }}
+      TEST_USER_EMAIL: ${{ secrets.TEST_USER_EMAIL }}
+      TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+      CAPTURE_URL: https://magxbczgrxeypryjborr.supabase.co/functions/v1/sms-capture/capture
+      CAPTURE_TOKEN: ${{ secrets.TEST_SMS_CAPTURE_TOKEN }}
+      SMS_DATE: ${{ needs.sms-capture-test.outputs.sms_date }}
+      SUPABASE_URL: https://magxbczgrxeypryjborr.supabase.co
+      SUPABASE_ANON_KEY: sb_publishable_o3SjG1KCygJ99RuamTJdsQ_RIkHJ-gX
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm install
-      - name: Validate admin test credentials
-        run: test -n "$ADMIN_USER_EMAIL" && test -n "$ADMIN_USER_PASSWORD"
+      - name: Validate admin, non-admin and capture test credentials
+        run: |
+          test -n "$ADMIN_USER_EMAIL"
+          test -n "$ADMIN_USER_PASSWORD"
+          test -n "$TEST_USER_EMAIL"
+          test -n "$TEST_USER_PASSWORD"
+          test -n "$CAPTURE_TOKEN"
+          test -n "$SMS_DATE"
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
-      - name: Run safe admin cleanup UI test
+      - name: Run full Issue 62 acceptance suite
         run: npx playwright test tests/e2e/admin-sms-cleanup-ui.spec.ts --project=chromium
 
   production-readonly-smoke:
