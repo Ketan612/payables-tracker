@@ -12,7 +12,8 @@ const schema = {
     currency: { type: "STRING" },
     transaction_date: { type: "STRING", nullable: true },
     counterparty: { type: "STRING", nullable: true },
-    merchant: { type: "STRING", nullable: true },\n    purpose: { type: "STRING", nullable: true },
+    merchant: { type: "STRING", nullable: true },
+    purpose: { type: "STRING", nullable: true },
     account_identifier: { type: "STRING", nullable: true },
     payment_method: { type: "STRING", nullable: true },
     reference_number: { type: "STRING", nullable: true },
@@ -65,7 +66,8 @@ export async function extractSmsWithAI(raw, deterministic, env = Deno.env) {
     const amount = Number.isFinite(Number(parsed.amount)) && parsed.amount !== null ? Number(parsed.amount) : null;
     const confidence = Number.isFinite(Number(parsed.confidence)) ? Math.max(0, Math.min(1, Number(parsed.confidence))) : 0;
     const counterparty = clean(parsed.counterparty) || clean(parsed.merchant);
-    const merchant = clean(parsed.merchant) || counterparty;\n    const purpose = clean(parsed.purpose, 80);
+    const merchant = clean(parsed.merchant) || counterparty;
+    const purpose = clean(parsed.purpose, 80);
     const date = /^\d{4}-\d{2}-\d{2}$/.test(String(parsed.transaction_date || "")) ? parsed.transaction_date : null;
     const account = String(parsed.account_identifier || "").replace(/\D/g, "").slice(-6) || null;
     const reference = String(parsed.reference_number || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 40) || null;
