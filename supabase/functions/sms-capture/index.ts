@@ -3,7 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Content-Type":"application/json"};
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:cors});
 const sha=async(s:string)=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)))).map(b=>b.toString(16).padStart(2,"0")).join("");
-import { parseSms, normalizeMerchantKey, isMerchantCandidate, buildParticularSuggestions } from "./sms-parser.js";
+import { parseSms, normalizeMerchantKey, isMerchantCandidate, buildParticularSuggestions, combineMerchantPurpose } from "./sms-parser.js";
 import { extractSmsWithAI } from "./ai-extractor.js";
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
@@ -47,7 +47,7 @@ Deno.serve(async req=>{
    const accountConflict=Boolean(ai.account_identifier&&deterministic.account_identifier&&ai.account_identifier!==deterministic.account_identifier);
    const referenceConflict=Boolean(ai.reference_number&&deterministic.reference_number&&ai.reference_number!==deterministic.reference_number);
    conflict=Boolean(ai.direction_conflict||amountConflict||dateConflict||accountConflict||referenceConflict);
-   if(ai.merchant)parsed.description=ai.merchant;
+   if(ai.merchant)parsed.description=combineMerchantPurpose(ai.merchant,ai.purpose,parsed.description);
    if(conflict||ai.confidence<0.90||!ai.direction_confirmed){
     parsed.reason=conflict?"AI and deterministic extraction disagree; manual review required":!ai.direction_confirmed?"Credit/debit could not be independently confirmed; manual review required":"AI extraction confidence below posting threshold";
     if(ai.direction_conflict)parsed.direction=null;
@@ -64,7 +64,7 @@ Deno.serve(async req=>{
    ai_confidence:ai?.confidence??null,ai_model:Deno.env.get("GEMINI_SMS_MODEL")||"gemini-3.5-flash-lite",
    deterministic:deterministic,ai:ai?{
     transaction_type:ai.transaction_type,direction:ai.direction,amount:ai.amount,
-    date:ai.date,counterparty:ai.counterparty,merchant:ai.merchant,
+    date:ai.date,counterparty:ai.counterparty,merchant:ai.merchant,purpose:ai.purpose,
     account_identifier:ai.account_identifier,payment_method:ai.payment_method,
     reference_number:ai.reference_number,confidence:ai.confidence,
     direction_evidence:ai.direction_evidence,direction_conflict:ai.direction_conflict,
@@ -245,7 +245,8 @@ Deno.serve(async req=>{
   parsed.reason="AI extraction unavailable; manual review required";
  }
  const aiMetadata={...(ai||{}),provider:"google_gemini",model:Deno.env.get("GEMINI_SMS_MODEL")||"gemini-3.5-flash-lite",error:aiRun.error||null};const {data:existing}=await db.from("sms_capture_inbox").select("id,status,account_id").eq("user_id",userId).eq("message_hash",messageHash).maybeSingle();if(existing){const reviewHash=await sha(messageHash+"|duplicate-review|"+requestId);const {data:review,error:reviewError}=await db.from("sms_capture_inbox").insert({user_id:userId,message_hash:reviewHash,sms_sender:sender||null,raw_message:raw,parsed_amount:parsed.amount,parsed_direction:parsed.direction,parsed_date:parsed.date,parsed_description:parsed.description,status:"duplicate",account_id:existing.account_id||null,account_identifier:parsed.account_identifier,reference_number:parsed.reference_number,ai_extraction_json:aiMetadata,ai_confidence:ai?.confidence??null,ai_extraction_status:aiExtractionStatus,ai_model:Deno.env.get("GEMINI_SMS_MODEL")||"gemini-3.5-flash-lite",parse_reason:"Repeated SMS. Original inbox record "+existing.id+" has status "+existing.status+". Review this duplicate; accepting will not create another Cash Book entry."}).select("id").single();if(reviewError){await logEvent({user_id:userId,event_type:"capture",outcome:"duplicate",sender,account_identifier:parsed.account_identifier,reference_number:parsed.reference_number,amount:parsed.amount,direction:parsed.direction,http_status:200,source_record_id:existing.id,detail:"Exact duplicate detected but duplicate review row could not be created: "+reviewError.message});return json({ok:true,duplicate:true,status:"duplicate",review_error:reviewError.message,original_inbox_id:existing.id})}await logEvent({user_id:userId,event_type:"capture",outcome:"duplicate",sender,account_identifier:parsed.account_identifier,reference_number:parsed.reference_number,amount:parsed.amount,direction:parsed.direction,http_status:200,source_record_id:review.id,detail:"Exact duplicate added to SMS review inbox; original inbox status: "+existing.status});return json({ok:true,duplicate:true,status:"duplicate",inbox_id:review.id,original_inbox_id:existing.id})}
- const merchantName=isMerchantCandidate(parsed.description)?String(parsed.description).replace(/\s+/g," ").trim().slice(0,100):"";
+ const merchantIdentity=ai?.merchant||String(parsed.description||"").split(/\s+(?:-|–|—|:)\s+/,1)[0];
+ const merchantName=isMerchantCandidate(merchantIdentity)?String(merchantIdentity).replace(/\s+/g," ").trim().slice(0,100):"";
  const merchantKey=normalizeMerchantKey(merchantName);
  let savedParticulars=[];
  if(merchantKey){
