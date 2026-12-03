@@ -93,12 +93,12 @@ test("SMS review frontend invalidates stale service-worker and script caches", a
   const serviceWorker = await readFile(new URL("../sw.js", import.meta.url), "utf8");
 
   assert.ok(
-    html.includes("sms-capture.js?v=sms-account-manager-ui-20261204"),
+    html.includes("sms-capture.js?v=sms-token-step-compact-20261204"),
     "SMS Capture page must request the versioned review script",
   );
   assert.match(
     serviceWorker,
-    /const CACHE_NAME = "payables-shell-v13-sms-mapping-list";/,
+    /const CACHE_NAME = "payables-shell-v16-token-button-match-links";/,
     "service worker cache version must change so old shell caches are retired",
   );
 });
