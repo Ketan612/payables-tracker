@@ -27,6 +27,69 @@ jobs:
       - name: Run isolated parser, capture, and Cash Book regression tests
         run: node --test tests/sms-parser.test.mjs tests/sms-ai-extraction.test.mjs tests/sms-event-traceability.test.mjs tests/sms-review-reconciliation.test.mjs tests/smart-particulars-flow.test.mjs tests/daily-particulars-immediate-save.test.mjs
 
+  sms-capture-test:
+    outputs:
+      sms_date: ${{ steps.capture.outputs.sms_date }}
+    if: ${{ github.ref == 'refs/heads/issue-62-sms-capture-e2e' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      CAPTURE_URL: https://magxbczgrxeypryjborr.supabase.co/functions/v1/sms-capture/capture
+      CAPTURE_TOKEN: ${{ secrets.TEST_SMS_CAPTURE_TOKEN }}
+    steps:
+      - name: Validate test secret exists
+        run: test -n "$CAPTURE_TOKEN"
+      - name: Send isolated test SMS
+        id: capture
+        run: |
+          set -euo pipefail
+          sms_date="$(date -u +%d%b%y)"
+          echo "sms_date=$sms_date" >> "$GITHUB_OUTPUT"
+          sms_ref="$GITHUB_RUN_ID"
+          payload="$(jq -n --arg date "$sms_date" --arg ref "$sms_ref" '{sender:"SBI",message:("Dear UPI user A/C X7319 debited by 19.00 on " + $date + " trf to E2E SMS Capture Verification UPI Ref No " + $ref + ".")}')"
+          dry_run="$(curl -sS --fail-with-body -X POST "${CAPTURE_URL%/capture}/dry-run" -H "Authorization: Bearer $CAPTURE_TOKEN" -H "Content-Type: application/json" --data "$payload")"
+          echo "Read-only parser/AI diagnostic:"
+          printf '%s' "$dry_run" | jq '{ai_configured,ai_extraction_status,ai_confidence,deterministic,ai,final,direction_confirmed,conflict,error}'
+          response="$(curl -sS --fail-with-body -X POST "$CAPTURE_URL" -H "Authorization: Bearer $CAPTURE_TOKEN" -H "Content-Type: application/json" --data "$payload")"
+          echo "Capture response:"
+          printf '%s' "$response" | jq '{ok,status,inbox_id,movement_id,duplicate,reason,matched_by,parsed,ai_extraction_status,ai_confidence}'
+          printf '%s' "$response" | jq -e '.ok == true and .duplicate != true and (.inbox_id | type == "string" and length > 0) and .status == "posted" and (.movement_id | type == "string" and length > 0)' >/dev/null
+
+  admin-cleanup-ui-test:
+    needs: sms-capture-test
+    if: ${{ github.ref == 'refs/heads/issue-62-sms-capture-e2e' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      BASE_URL: https://payables-tracker-ten.vercel.app
+      ADMIN_USER_EMAIL: ${{ secrets.ADMIN_USER_EMAIL }}
+      ADMIN_USER_PASSWORD: ${{ secrets.ADMIN_USER_PASSWORD }}
+      TEST_USER_EMAIL: ${{ secrets.TEST_USER_EMAIL }}
+      TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+      CAPTURE_URL: https://magxbczgrxeypryjborr.supabase.co/functions/v1/sms-capture/capture
+      CAPTURE_TOKEN: ${{ secrets.TEST_SMS_CAPTURE_TOKEN }}
+      SMS_DATE: ${{ needs.sms-capture-test.outputs.sms_date }}
+      SUPABASE_URL: https://magxbczgrxeypryjborr.supabase.co
+      SUPABASE_ANON_KEY: sb_publishable_o3SjG1KCygJ99RuamTJdsQ_RIkHJ-gX
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - name: Validate admin, non-admin and capture test credentials
+        run: |
+          test -n "$ADMIN_USER_EMAIL"
+          test -n "$ADMIN_USER_PASSWORD"
+          test -n "$TEST_USER_EMAIL"
+          test -n "$TEST_USER_PASSWORD"
+          test -n "$CAPTURE_TOKEN"
+          test -n "$SMS_DATE"
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run full Issue 62 acceptance suite
+        run: npx playwright test tests/e2e/admin-sms-cleanup-ui.spec.ts --project=chromium
+
   production-readonly-smoke:
     if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
     needs: safe-regressions
@@ -49,7 +112,6 @@ jobs:
       - name: Run production read-only browser smoke
         run: npx playwright test tests/e2e/production-readonly-smoke.spec.ts --project=chromium
 
-# Production browser coverage is deliberately read-only. PostgREST mutations
-# (POST/PUT/PATCH/DELETE, including RPC calls) are blocked in the browser test.
-# The write-based E2E suite remains disabled until runtime backend isolation and
-# verified cleanup are implemented. Main runs remain manual via workflow_dispatch.
+# The write-based acceptance suite runs only on the isolated Issue 62 branch and
+# uses the dedicated E2E account plus a unique per-run SMS reference. Main-branch
+# production browser coverage remains read-only and manual via workflow_dispatch.
