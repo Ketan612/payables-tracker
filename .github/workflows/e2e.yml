@@ -43,11 +43,17 @@ jobs:
           sms_date="$(date -u +%d%b%y)"
           sms_ref="$GITHUB_RUN_ID"
           payload="$(jq -n --arg date "$sms_date" --arg ref "$sms_ref" '{sender:"SBI",message:("Dear UPI user A/C X9999 debited by 19.00 on " + $date + " trf to E2E SMS Capture Verification UPI Ref No " + $ref + ".")}')"
+          dry_run="$(curl -sS --fail-with-body -X POST "${CAPTURE_URL%/capture}/dry-run" -H "Authorization: Bearer $CAPTURE_TOKEN" -H "Content-Type: application/json" --data "$payload")"
+          echo "Read-only parser/AI diagnostic:"
+          printf '%s' "$dry_run" | jq '{ai_configured,ai_extraction_status,ai_confidence,deterministic,ai,final,direction_confirmed,conflict,error}'
           response="$(curl -sS --fail-with-body -X POST "$CAPTURE_URL" -H "Authorization: Bearer $CAPTURE_TOKEN" -H "Content-Type: application/json" --data "$payload")"
-          printf '%s' "$response" | jq '{ok,status,inbox_id,movement_id,duplicate}'
+          echo "Capture response:"
+          printf '%s' "$response" | jq '{ok,status,inbox_id,movement_id,duplicate,reason,matched_by,parsed,ai_extraction_status,ai_confidence}'
           printf '%s' "$response" | jq -e '.ok == true and .duplicate != true and (.inbox_id | type == "string" and length > 0) and (.status == "posted" or .status == "needs_review")' >/dev/null
           if [ "$(printf '%s' "$response" | jq -r '.status')" = "posted" ]; then
             printf '%s' "$response" | jq -e '.movement_id | type == "string" and length > 0' >/dev/null
+          else
+            echo "::warning::SMS accepted but routed to needs_review; inspect the diagnostic fields above."
           fi
 
   production-readonly-smoke:
