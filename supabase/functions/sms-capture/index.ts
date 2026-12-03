@@ -3,7 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Content-Type":"application/json"};
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:cors});
 const sha=async(s:string)=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)))).map(b=>b.toString(16).padStart(2,"0")).join("");
-import { parseSms, normalizeMerchantKey, isMerchantCandidate, buildParticularSuggestions } from "./sms-parser.js";
+import { parseSms, normalizeMerchantKey, isMerchantCandidate, buildParticularSuggestions, combineMerchantPurpose } from "./sms-parser.js";
 import { extractSmsWithAI } from "./ai-extractor.js";
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
@@ -47,7 +47,7 @@ Deno.serve(async req=>{
    const accountConflict=Boolean(ai.account_identifier&&deterministic.account_identifier&&ai.account_identifier!==deterministic.account_identifier);
    const referenceConflict=Boolean(ai.reference_number&&deterministic.reference_number&&ai.reference_number!==deterministic.reference_number);
    conflict=Boolean(ai.direction_conflict||amountConflict||dateConflict||accountConflict||referenceConflict);
-   if(ai.merchant)parsed.description=ai.merchant;
+   if(ai.merchant)parsed.description=combineMerchantPurpose(ai.merchant,ai.purpose,parsed.description);
    if(conflict||ai.confidence<0.90||!ai.direction_confirmed){
     parsed.reason=conflict?"AI and deterministic extraction disagree; manual review required":!ai.direction_confirmed?"Credit/debit could not be independently confirmed; manual review required":"AI extraction confidence below posting threshold";
     if(ai.direction_conflict)parsed.direction=null;
@@ -64,7 +64,7 @@ Deno.serve(async req=>{
    ai_confidence:ai?.confidence??null,ai_model:Deno.env.get("GEMINI_SMS_MODEL")||"gemini-3.5-flash-lite",
    deterministic:deterministic,ai:ai?{
     transaction_type:ai.transaction_type,direction:ai.direction,amount:ai.amount,
-    date:ai.date,counterparty:ai.counterparty,merchant:ai.merchant,
+    date:ai.date,counterparty:ai.counterparty,merchant:ai.merchant,purpose:ai.purpose,
     account_identifier:ai.account_identifier,payment_method:ai.payment_method,
     reference_number:ai.reference_number,confidence:ai.confidence,
     direction_evidence:ai.direction_evidence,direction_conflict:ai.direction_conflict,
