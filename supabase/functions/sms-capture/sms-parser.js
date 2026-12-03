@@ -1,28 +1,23 @@
 const months = {jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
 
-const STOP_NARRATION = String.raw`(?:ref(?:erence)?\\s*(?:no\\.?|number)?|refno|utr|upi\\s*(?:ref|no)?|imps\\s*(?:ref|no)?|neft\\s*(?:ref|no)?|rtgs\\s*(?:ref|no)?|on\\s+date|dated|value\\s+date|available\\s+balance|avl\\.?\\s+bal|bal(?:ance)?\\s+is|if\\s+not|call\\s+|sms\\s+block|for\\s+dispute|txn\\s+id|transaction\\s+id|\b[A/C]`;
+const narrationEnd = /(?=\s+(?:ref(?:erence)?\s*(?:no\.?|number)?|refno|utr|upi\s*(?:ref|no)?|imps\s*(?:ref|no)?|neft\s*(?:ref|no)?|rtgs\s*(?:ref|no)?|on\s+date|dated|value\s+date|available\s+balance|avl\.?\s+bal|bal(?:ance)?\s+is|if\s+not|call\s+|sms\s+block|for\s+dispute|txn\s+id|transaction\s+id)\b|[.;]|$)/i;
 
 /** Extract a counterparty from common bank narration styles without swallowing bank boilerplate. */
 function extractCounterparty(text, direction) {
-  const stop = String.raw`(?=\\s+${STOP_NARRATION}|[.;]|$)`;
-  const patterns = [
-    // Explicit transfer narration. Direction-aware so "from" and "to" are not confused.
-    direction === "in"
-      ? new RegExp(String.raw`\\b(?:trf|transfer|transferred|transfer\\s+received)\\s+from\\s+([A-Z0-9][A-Z0-9 ._'&()/+-]{1,70}?)${stop}`, "i")
-      : new RegExp(String.raw`\\b(?:trf|transfer|transferred)\\s+to\\s+([A-Z0-9][A-Z0-9 ._'&()/+-]{1,70}?)${stop}`, "i"),
-    direction === "in"
-      ? new RegExp(String.raw`\\b(?:received|credited|deposited)\\s+(?:from|by)\\s+(?!INR\\b|Rs\\.?\\b|₹|[0-9])([A-Z][A-Z0-9 ._'&()/+-]{1,70}?)${stop}`, "i")
-      : new RegExp(String.raw`\\b(?:paid|sent|transferred)\\s+to\\s+([A-Z0-9][A-Z0-9 ._'&()/+-]{1,70}?)${stop}`, "i"),
-    // Common UPI / IMPS / NEFT / RTGS descriptions: "UPI from NAME", "IMPS- NAME".
-    direction === "in"
-      ? new RegExp(String.raw`\\b(?:UPI|IMPS|NEFT|RTGS|NACH|ACH)(?:[-/: ]+(?:CR|CREDIT|P2P|P2A))?\\s+(?:from|by)\\s+([A-Z0-9][A-Z0-9 ._'&()/+-]{1,70}?)${stop}`, "i")
-      : new RegExp(String.raw`\\b(?:UPI|IMPS|NEFT|RTGS|NACH|ACH)(?:[-/: ]+(?:DR|DEBIT|P2P|P2A))?\\s+(?:to)\\s+([A-Z0-9][A-Z0-9 ._'&()/+-]{1,70}?)${stop}`, "i"),
-    // ICICI-style "; NAME credited/debited" and equivalent "from NAME" fragments.
-    new RegExp(String.raw`(?:^|[;,])\\s*([A-Z][A-Z0-9 ._'&-]{1,55}?)\\s+(?:credited|debited)\\b`, "i"),
-    direction === "in"
-      ? new RegExp(String.raw`\\b(?:from|by)\\s+([A-Z][A-Z0-9 ._'&()/+-]{1,70}?)${stop}`, "i")
-      : new RegExp(String.raw`\\b(?:to|at|merchant)\\s+([A-Z0-9][A-Z0-9 ._'&()/+-]{1,70}?)${stop}`, "i")
+  const patterns = direction === "in" ? [
+    /\b(?:trf|transfer|transferred)\s+from\s+([A-Z0-9][A-Z0-9 ._'&()/+-]{1,70}?)(?=\s+(?:ref(?:erence)?\s*(?:no\.?|number)?|refno|utr|upi|imps|neft|rtgs|on\s+date|dated|value\s+date|available\s+balance|call\s+|sms\s+block)\b|[.;]|$)/i,
+    /\b(?:received|credited|deposited)\s+(?:from|by)\s+(?!INR\b|Rs\.?\b|₹|[0-9])([A-Z][A-Z0-9 ._'&()/+-]{1,70}?)(?=\s+(?:ref(?:erence)?\s*(?:no\.?|number)?|refno|utr|upi|imps|neft|rtgs|on\s+date|dated|value\s+date|available\s+balance|call\s+|sms\s+block)\b|[.;]|$)/i,
+    /\b(?:UPI|IMPS|NEFT|RTGS|NACH|ACH)(?:[-/: ]+(?:CR|CREDIT|P2P|P2A))?\s+(?:from|by)\s+([A-Z0-9][A-Z0-9 ._'&()/+-]{1,70}?)(?=\s+(?:ref(?:erence)?\s*(?:no\.?|number)?|refno|utr|upi|imps|neft|rtgs|on\s+date|dated|value\s+date|available\s+balance)\b|[.;]|$)/i,
+    /(?:^|[;,])\s*([A-Z][A-Z0-9 ._'&-]{1,55}?)\s+(?:credited|debited)\b/i,
+    /\b(?:from|by)\s+([A-Z][A-Z0-9 ._'&()/+-]{1,70}?)(?=\s+(?:ref(?:erence)?\s*(?:no\.?|number)?|refno|utr|upi|imps|neft|rtgs|on\s+date|dated|value\s+date|available\s+balance|call\s+|sms\s+block)\b|[.;]|$)/i
+  ] : [
+    /\b(?:trf|transfer|transferred)\s+to\s+([A-Z0-9][A-Z0-9 ._'&()/+-]{1,70}?)(?=\s+(?:ref(?:erence)?\s*(?:no\.?|number)?|refno|utr|upi|imps|neft|rtgs|on\s+date|dated|value\s+date|available\s+balance|call\s+|sms\s+block)\b|[.;]|$)/i,
+    /\b(?:paid|sent|transferred)\s+to\s+([A-Z0-9][A-Z0-9 ._'&()/+-]{1,70}?)(?=\s+(?:ref(?:erence)?\s*(?:no\.?|number)?|refno|utr|upi|imps|neft|rtgs|on\s+date|dated|value\s+date|available\s+balance|call\s+|sms\s+block)\b|[.;]|$)/i,
+    /\b(?:UPI|IMPS|NEFT|RTGS|NACH|ACH)(?:[-/: ]+(?:DR|DEBIT|P2P|P2A))?\s+to\s+([A-Z0-9][A-Z0-9 ._'&()/+-]{1,70}?)(?=\s+(?:ref(?:erence)?\s*(?:no\.?|number)?|refno|utr|upi|imps|neft|rtgs|on\s+date|dated|value\s+date|available\s+balance)\b|[.;]|$)/i,
+    /(?:^|[;,])\s*([A-Z][A-Z0-9 ._'&-]{1,55}?)\s+(?:credited|debited)\b/i,
+    /\b(?:to|at|merchant)\s+([A-Z0-9][A-Z0-9 ._'&()/+-]{1,70}?)(?=\s+(?:ref(?:erence)?\s*(?:no\.?|number)?|refno|utr|upi|imps|neft|rtgs|on\s+date|dated|value\s+date|available\s+balance|call\s+|sms\s+block)\b|[.;]|$)/i
   ];
+
   for (const pattern of patterns) {
     const match = text.match(pattern);
     if (!match) continue;
