@@ -127,3 +127,13 @@ export function hasCompleteDeterministicTransaction(parsed) {
     && Boolean(String(parsed.account_identifier || "").trim())
     && isMerchantCandidate(parsed.description);
 }
+
+
+// Shared posting gate used by live capture and outage regression tests.
+export function canPostSmsTransaction(parsed, { accountId, possibleDuplicate = false, aiResult = null } = {}) {
+  return hasCompleteDeterministicTransaction(parsed)
+    && Boolean(accountId)
+    && !parsed.reason
+    && !possibleDuplicate
+    && (!aiResult || aiResult.direction_confirmed === true);
+}
