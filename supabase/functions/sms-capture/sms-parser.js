@@ -1,5 +1,37 @@
 const months = {jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
 
+const STOP_NARRATION = String.raw`(?:ref(?:erence)?\\s*(?:no\\.?|number)?|refno|utr|upi\\s*(?:ref|no)?|imps\\s*(?:ref|no)?|neft\\s*(?:ref|no)?|rtgs\\s*(?:ref|no)?|on\\s+date|dated|value\\s+date|available\\s+balance|avl\\.?\\s+bal|bal(?:ance)?\\s+is|if\\s+not|call\\s+|sms\\s+block|for\\s+dispute|txn\\s+id|transaction\\s+id|\b[A/C]`;
+
+/** Extract a counterparty from common bank narration styles without swallowing bank boilerplate. */
+function extractCounterparty(text, direction) {
+  const stop = String.raw`(?=\\s+${STOP_NARRATION}|[.;]|$)`;
+  const patterns = [
+    // Explicit transfer narration. Direction-aware so "from" and "to" are not confused.
+    direction === "in"
+      ? new RegExp(String.raw`\\b(?:trf|transfer|transferred|transfer\\s+received)\\s+from\\s+([A-Z0-9][A-Z0-9 ._'&()/+-]{1,70}?)${stop}`, "i")
+      : new RegExp(String.raw`\\b(?:trf|transfer|transferred)\\s+to\\s+([A-Z0-9][A-Z0-9 ._'&()/+-]{1,70}?)${stop}`, "i"),
+    direction === "in"
+      ? new RegExp(String.raw`\\b(?:received|credited|deposited)\\s+(?:from|by)\\s+(?!INR\\b|Rs\\.?\\b|₹|[0-9])([A-Z][A-Z0-9 ._'&()/+-]{1,70}?)${stop}`, "i")
+      : new RegExp(String.raw`\\b(?:paid|sent|transferred)\\s+to\\s+([A-Z0-9][A-Z0-9 ._'&()/+-]{1,70}?)${stop}`, "i"),
+    // Common UPI / IMPS / NEFT / RTGS descriptions: "UPI from NAME", "IMPS- NAME".
+    direction === "in"
+      ? new RegExp(String.raw`\\b(?:UPI|IMPS|NEFT|RTGS|NACH|ACH)(?:[-/: ]+(?:CR|CREDIT|P2P|P2A))?\\s+(?:from|by)\\s+([A-Z0-9][A-Z0-9 ._'&()/+-]{1,70}?)${stop}`, "i")
+      : new RegExp(String.raw`\\b(?:UPI|IMPS|NEFT|RTGS|NACH|ACH)(?:[-/: ]+(?:DR|DEBIT|P2P|P2A))?\\s+(?:to)\\s+([A-Z0-9][A-Z0-9 ._'&()/+-]{1,70}?)${stop}`, "i"),
+    // ICICI-style "; NAME credited/debited" and equivalent "from NAME" fragments.
+    new RegExp(String.raw`(?:^|[;,])\\s*([A-Z][A-Z0-9 ._'&-]{1,55}?)\\s+(?:credited|debited)\\b`, "i"),
+    direction === "in"
+      ? new RegExp(String.raw`\\b(?:from|by)\\s+([A-Z][A-Z0-9 ._'&()/+-]{1,70}?)${stop}`, "i")
+      : new RegExp(String.raw`\\b(?:to|at|merchant)\\s+([A-Z0-9][A-Z0-9 ._'&()/+-]{1,70}?)${stop}`, "i")
+  ];
+  for (const pattern of patterns) {
+    const match = text.match(pattern);
+    if (!match) continue;
+    const candidate = match[1].trim().replace(/^[\s:;,-]+|[\s:;,-]+$/g, "").replace(/[. ]+$/, "");
+    if (isMerchantCandidate(candidate)) return candidate.slice(0, 100);
+  }
+  return "Unknown merchant";
+}
+
 export function parseSms(raw) {
   const text = String(raw || "").replace(/\s+/g, " ").trim();
   const amountPatterns = [
@@ -14,12 +46,9 @@ export function parseSms(raw) {
   }
   const amount = rawAmount ? Number(rawAmount.replace(/,/g, "")) : null;
 
-  // Prefer the action explicitly attached to the account holder's account.
-  // Counterparty wording (e.g. "CHETAN RAVINDRA credited") must not reverse
-  // an account debit into a credit or make the direction ambiguous.
   const accountAction = text.match(/\b(?:a\/?c|account|acct)\b(?:\s*(?:no\.?|number))?(?:\s*[:#-]?\s*[x*•-]*\d{2,})?(?:\s+(?:has\s+been|is))?\s+(debited|credited)\b/i);
-  const debit = /\b(debited|debit|spent|paid|purchase|withdrawn|sent|trf to|transferred to)\b/i.test(text);
-  const credit = /\b(credited|credit|received|refund|cashback|deposited)\b/i.test(text);
+  const debit = /\b(debited|debit|spent|paid|purchase|withdrawn|sent|trf\s+to|transferred\s+to)\b/i.test(text);
+  const credit = /\b(credited|credit|received|refund|cashback|deposited|trf\s+from|transferred\s+from)\b/i.test(text);
   const direction = accountAction
     ? (accountAction[1].toLowerCase() === "debited" ? "out" : "in")
     : debit && !credit ? "out" : credit && !debit ? "in" : null;
@@ -27,8 +56,7 @@ export function parseSms(raw) {
   const acct = text.match(/(?:A\/?C|account|acct)\s*(?:no\.?|number)?\s*[:#-]?\s*([Xx*•-]*\d{2,})/i);
   const accountIdentifier = acct ? (acct[1].match(/\d+/g) || []).join("") || null : null;
 
-  // ICICI and other banks commonly label the UPI transaction reference as "UPI:...".
-  const ref = text.match(/\b(?:ref(?:erence)?\s*(?:no\.?|number)?|refno|utr|upi)\s*[:#-]?\s*(\d{6,})\b/i);
+  const ref = text.match(/\b(?:ref(?:erence)?\s*(?:no\.?|number)?|refno|utr|upi\s*(?:ref(?:erence)?\s*)?(?:no\.?|number)?)\s*[:#-]?\s*(\d{6,})\b/i);
   const referenceNumber = ref?.[1] || null;
 
   let date = null;
@@ -41,30 +69,18 @@ export function parseSms(raw) {
     if (m && dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d) date = dt.toISOString().slice(0, 10);
   } else if (numericDate) {
     const parts = numericDate[1].split(/[/-]/).map(Number);
-    let d, m, y;
-    // Indian bank SMS dates use DD-MM-YYYY / DD/MM/YYYY. Interpret
-    // numeric dates in day-first order; never silently flip 03-12 to March 12.
-    d = parts[0]; m = parts[1]; y = parts[2];
+    const d = parts[0], m = parts[1]; let y = parts[2];
     if (y < 100) y += 2000;
     const dt = new Date(Date.UTC(y, m - 1, d));
     if (dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d) date = dt.toISOString().slice(0, 10);
   }
 
-  // For account debits, banks may phrase the beneficiary as "NAME credited".
-  const counterparty = text.match(/;\s*([A-Z0-9][A-Z0-9 .&'_-]{1,44}?)\s+(?:credited|debited)\b/i);
-  const merchant = text.match(/\b(?:trf\s+to|transfer(?:red)?\s+to|sent\s+to|towards|at|merchant)\s+([A-Z0-9 ._'&-]{2,45}?)(?=\s+(?:Ref(?:no|erence)?|UPI|on\s+date|dated|for\s+|\b[A/C]|\bif\s+not)|[.;]|$)/i);
-  const description = counterparty
-    ? counterparty[1].trim().replace(/[. ]+$/, "")
-    : merchant ? merchant[1].trim().replace(/[. ]+$/, "") : "Unknown merchant";
-
+  const description = direction ? extractCounterparty(text, direction) : "Unknown merchant";
   return {
-    amount,
-    direction,
-    date,
-    description,
+    amount, direction, date, description,
     account_identifier: accountIdentifier,
     reference_number: referenceNumber,
-    reason: !amount || amount <= 0
+    reason: !Number.isFinite(amount) || amount <= 0
       ? "Amount not confidently parsed"
       : !direction
         ? "Could not determine debit/credit"
@@ -84,8 +100,8 @@ export function normalizeMerchantKey(value) {
 
 export function isMerchantCandidate(value) {
   const text = String(value || "").replace(/\s+/g, " ").trim();
-  if (text.length < 2 || text.length > 50 || /^unknown merchant$/i.test(text)) return false;
-  return !/\b(?:debited|credited|account|a\/c|acct|upi|utr|reference|refno|transaction|inr|rupees?)\b/i.test(text);
+  if (text.length < 2 || text.length > 100 || /^unknown merchant$/i.test(text)) return false;
+  return !/\b(?:debited|credited|account|a\/c|acct|upi|utr|reference|refno|transaction|inr|rupees?|available balance|avl bal|call customer care|sms block)\b/i.test(text);
 }
 
 export function buildParticularSuggestions(saved = [], limit = 8) {
@@ -102,9 +118,6 @@ export function buildParticularSuggestions(saved = [], limit = 8) {
   return [...labels, "Other", "Skip for now"];
 }
 
-
-// Keep the counterparty as the merchant identity while retaining a useful
-// transfer purpose in the human-readable transaction description.
 export function combineMerchantPurpose(merchant, purpose, existingDescription = "") {
   const name = String(merchant || "").replace(/\s+/g, " ").trim().slice(0, 50);
   const detail = String(purpose || "").replace(/\s+/g, " ").trim().slice(0, 80);
@@ -117,7 +130,6 @@ export function combineMerchantPurpose(merchant, purpose, existingDescription = 
   return name;
 }
 
-
 export function hasCompleteDeterministicTransaction(parsed) {
   return Boolean(parsed)
     && Number.isFinite(Number(parsed.amount))
@@ -128,8 +140,6 @@ export function hasCompleteDeterministicTransaction(parsed) {
     && isMerchantCandidate(parsed.description);
 }
 
-
-// Shared posting gate used by live capture and outage regression tests.
 export function canPostSmsTransaction(parsed, { accountId, possibleDuplicate = false, aiResult = null } = {}) {
   return hasCompleteDeterministicTransaction(parsed)
     && Boolean(accountId)
