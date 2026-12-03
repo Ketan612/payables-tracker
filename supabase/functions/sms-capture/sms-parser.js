@@ -4,6 +4,11 @@ const narrationEnd = /(?=\s+(?:ref(?:erence)?\s*(?:no\.?|number)?|refno|utr|upi\
 
 /** Extract a counterparty from common bank narration styles without swallowing bank boilerplate. */
 function extractCounterparty(text, direction) {
+  // Bank narration sometimes appends the beneficiary as "; NAME credited/debited".
+  // This explicit counterparty marker takes precedence over later security phone numbers.
+  const bankCounterparty = text.match(/(?:^|[;,])\\s*([A-Z][A-Z0-9 ._'&-]{1,55}?)\\s+(?:credited|debited)\\b/i);
+  if (bankCounterparty && isMerchantCandidate(bankCounterparty[1].trim())) return bankCounterparty[1].trim().replace(/[. ]+$/, "");
+
   const patterns = direction === "in" ? [
     /\b(?:trf|transfer|transferred)\s+from\s+([A-Z0-9][A-Z0-9 ._'&()/+-]{1,70}?)(?=\s+(?:ref(?:erence)?\s*(?:no\.?|number)?|refno|utr|upi|imps|neft|rtgs|on\s+date|dated|value\s+date|available\s+balance|call\s+|sms\s+block)\b|[.;]|$)/i,
     /\b(?:received|credited|deposited)\s+(?:from|by)\s+(?!INR\b|Rs\.?\b|₹|[0-9])([A-Z][A-Z0-9 ._'&()/+-]{1,70}?)(?=\s+(?:ref(?:erence)?\s*(?:no\.?|number)?|refno|utr|upi|imps|neft|rtgs|on\s+date|dated|value\s+date|available\s+balance|call\s+|sms\s+block)\b|[.;]|$)/i,
@@ -95,7 +100,7 @@ export function normalizeMerchantKey(value) {
 
 export function isMerchantCandidate(value) {
   const text = String(value || "").replace(/\s+/g, " ").trim();
-  if (text.length < 2 || text.length > 100 || /^unknown merchant$/i.test(text)) return false;
+  if (text.length < 2 || text.length > 100 || /^unknown merchant$/i.test(text) || !/[a-z]/i.test(text)) return false;
   return !/\b(?:debited|credited|account|a\/c|acct|upi|utr|reference|refno|transaction|inr|rupees?|available balance|avl bal|call customer care|sms block)\b/i.test(text);
 }
 
