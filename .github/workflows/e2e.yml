@@ -56,6 +56,27 @@ jobs:
             echo "::warning::SMS accepted but routed to needs_review; inspect the diagnostic fields above."
           fi
 
+  admin-cleanup-ui-test:
+    if: ${{ github.ref == 'refs/heads/issue-62-sms-capture-e2e' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      BASE_URL: https://payables-tracker-ten.vercel.app
+      ADMIN_USER_EMAIL: ${{ secrets.ADMIN_USER_EMAIL }}
+      ADMIN_USER_PASSWORD: ${{ secrets.ADMIN_USER_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - name: Validate admin test credentials
+        run: test -n "$ADMIN_USER_EMAIL" && test -n "$ADMIN_USER_PASSWORD"
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run safe admin cleanup UI test
+        run: npx playwright test tests/e2e/admin-sms-cleanup-ui.spec.ts --project=chromium
+
   production-readonly-smoke:
     if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
     needs: safe-regressions
