@@ -93,9 +93,26 @@ test("SMS Admin is setup-only and Cash Book links to both SMS destinations", () 
   assert.doesNotMatch(captureHtml, /iphone-sms-capture-setup|iphone-daily-particulars-setup/);
   assert.doesNotMatch(captureHtml, /id="inbox"|id="clearReviewInbox"/);
   assert.match(captureHtml, /id="generateToken"/);
-  assert.match(captureHtml, /id="mappingForm"/);
+  assert.match(captureHtml, /id="accountCreateForm"/);
+  assert.match(captureHtml, /id="newAccountIdentifier"/);
+  assert.match(captureHtml, /Create account \+ mapping/);
+  assert.match(captureHtml, /id="accountManagerList"/);
+  assert.match(captureHtml, /id="generateToken"/);
   assert.match(cashbookHtml, /href="sms-capture\.html"/);
   assert.match(cashbookHtml, /href="sms-review\.html"/);
+});
+
+test("SMS account manager creates account and mapping atomically and archives reversibly", async () => {
+  const accountManagerMigration = await read("../supabase/migrations/20261203193000_create_bank_account_with_sms_mapping.sql");
+  assert.match(accountManagerMigration, /security invoker/i);
+  assert.match(accountManagerMigration, /insert into public\.bank_accounts/i);
+  assert.match(accountManagerMigration, /insert into public\.sms_capture_account_rules/i);
+  assert.match(captureJs, /create_bank_account_with_sms_mapping/);
+  assert.match(captureJs, /data-archive-account/);
+  assert.match(captureJs, /data-unarchive-account/);
+  assert.match(captureJs, /is_active:!arch/);
+  assert.match(edge, /accountMappingAmbiguous=true;matchedBy="archived_account"/);
+  assert.match(edge, /eq\("is_active",true\)/);
 });
 
 test("SMS Review owns the pending-message workflow and keeps posting safeguards", () => {
