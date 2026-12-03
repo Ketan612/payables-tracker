@@ -42,8 +42,9 @@ export function parseSms(raw) {
   } else if (numericDate) {
     const parts = numericDate[1].split(/[/-]/).map(Number);
     let d, m, y;
-    if (parts[0] > 12) { d = parts[0]; m = parts[1]; y = parts[2]; }
-    else { m = parts[0]; d = parts[1]; y = parts[2]; }
+    // Indian bank SMS dates use DD-MM-YYYY / DD/MM/YYYY. Interpret
+    // numeric dates in day-first order; never silently flip 03-12 to March 12.
+    d = parts[0]; m = parts[1]; y = parts[2];
     if (y < 100) y += 2000;
     const dt = new Date(Date.UTC(y, m - 1, d));
     if (dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d) date = dt.toISOString().slice(0, 10);
@@ -114,4 +115,15 @@ export function combineMerchantPurpose(merchant, purpose, existingDescription = 
   const separator = existing.slice(name.length).match(/^\s+(?:-|–|—|:)\s+/);
   if (prefix && separator) return existing;
   return name;
+}
+
+
+export function hasCompleteDeterministicTransaction(parsed) {
+  return Boolean(parsed)
+    && Number.isFinite(Number(parsed.amount))
+    && Number(parsed.amount) > 0
+    && (parsed.direction === "in" || parsed.direction === "out")
+    && /^\d{4}-\d{2}-\d{2}$/.test(String(parsed.date || ""))
+    && Boolean(String(parsed.account_identifier || "").trim())
+    && isMerchantCandidate(parsed.description);
 }

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseSms, normalizeMerchantKey, isMerchantCandidate, buildParticularSuggestions, combineMerchantPurpose } from "../supabase/functions/sms-capture/sms-parser.js";
+import { parseSms, normalizeMerchantKey, isMerchantCandidate, buildParticularSuggestions, combineMerchantPurpose, hasCompleteDeterministicTransaction } from "../supabase/functions/sms-capture/sms-parser.js";
 
 test("ICICI account debit stays a debit when the beneficiary is described as credited", () => {
   const parsed = parseSms("ICICI Bank Acct XX157 debited for Rs 9140.00 on 21-Nov-26; CHETAN RAVINDRA credited. UPI:750372998883. Call 18002662 for dispute. SMS BLOCK 157 to 9215676766");
@@ -104,4 +104,28 @@ test("transfer narration preserves counterparty and purpose instead of truncatin
 test("merchant-purpose merge rejects bank boilerplate and does not invent a purpose", () => {
   assert.equal(combineMerchantPurpose("Ketan", "UPI reference 123456789", "Ketan"), "Ketan");
   assert.equal(combineMerchantPurpose("Unknown merchant", "Monthly Expense", "Unknown merchant"), "Unknown merchant");
+});
+
+
+test("numeric dates use Indian day-first order", () => {
+  assert.equal(parseSms("A/c X0000 debited by Rs 4083.80 on 03-12-2026 trf to Amazon Pay Refno 837261940582").date, "2026-12-03");
+  assert.equal(parseSms("A/c X0000 debited by Rs 4083.80 on 03/12/2026 trf to Amazon Pay Refno 837261940583").date, "2026-12-03");
+  assert.equal(parseSms("A/c X0000 debited by Rs 4083.80 on 17-11-2026 trf to Amazon Pay Refno 837261940584").date, "2026-11-17");
+});
+
+test("deterministic parser extracts posting-critical SBI test fields without AI", () => {
+  const parsed = parseSms("Dear Customer, A/C X0000 debited by Rs. 4,083.80 on 03-12-2026 trf to Amazon Pay Refno 837261940582.");
+  assert.equal(parsed.amount, 4083.80);
+  assert.equal(parsed.direction, "out");
+  assert.equal(parsed.date, "2026-12-03");
+  assert.equal(parsed.account_identifier, "0000");
+  assert.equal(parsed.reference_number, "837261940582");
+  assert.equal(parsed.description, "Amazon Pay");
+  assert.equal(parsed.reason, null);
+  assert.equal(hasCompleteDeterministicTransaction(parsed), true);
+});
+
+test("incomplete deterministic data is not eligible for AI-outage fallback", () => {
+  const parsed = parseSms("A/c X0000 debited Rs 50");
+  assert.equal(hasCompleteDeterministicTransaction(parsed), false);
 });
