@@ -97,6 +97,13 @@ test("SMS Admin is setup-only and Cash Book links to both SMS destinations", () 
   assert.match(captureHtml, /id="newAccountIdentifier"/);
   assert.match(captureHtml, /Create account \+ mapping/);
   assert.match(captureHtml, /id="accountManagerList"/);
+  const tokenPanelAt = captureHtml.indexOf('class="capture-token-section"');
+  const setupStepsAt = captureHtml.indexOf('id="firstTimeSetup"');
+  assert.ok(tokenPanelAt >= 0 && tokenPanelAt < setupStepsAt, "token generation and revocation controls must sit outside numbered setup steps");
+  assert.match(captureJs, /data-edit-map/);
+  assert.match(captureJs, /data-save-map/);
+  assert.match(captureJs, /archive-icon-button/);
+  assert.match(captureJs, /SMS identifier mappings/);
   assert.match(captureHtml, /id="generateToken"/);
   assert.match(cashbookHtml, /href="sms-capture\.html"/);
   assert.match(cashbookHtml, /href="sms-review\.html"/);

@@ -1,4 +1,4 @@
-const CACHE_NAME = "payables-shell-v12-sms-account-manager";
+const CACHE_NAME = "payables-shell-v13-sms-mapping-list";
 const SHELL_ASSETS = [
   "./offline.html",
   "./manifest.json",
@@ -9,8 +9,8 @@ const SHELL_ASSETS = [
   "./app.js",
   "./cashbook.css?v=smart-particulars-20261127",
   "./cashbook.js?v=cashbook-realtime-20261203",
-  "./sms-capture.css?v=sms-account-manager-20261203",
-  "./sms-capture.js?v=sms-account-manager-20261203",
+  "./sms-capture.css?v=sms-account-manager-ui-20261204",
+  "./sms-capture.js?v=sms-account-manager-ui-20261204",
   "./sms-admin.js",
   "./pwa.js",
   "./session-policy.js?v=mobile-session-20261121"
