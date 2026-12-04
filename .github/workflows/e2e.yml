@@ -91,7 +91,7 @@ jobs:
         run: npx playwright test tests/e2e/admin-sms-cleanup-ui.spec.ts --project=chromium
 
   production-sms-readonly-smoke:
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' }}
     needs: safe-regressions
     runs-on: ubuntu-24.04
     timeout-minutes: 5
