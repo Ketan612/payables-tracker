@@ -22,6 +22,7 @@ Deno.serve(async req=>{
   const sender=String(body.sender||"").trim().slice(0,100),identifier=String(body.account_identifier||"").trim().toUpperCase().slice(0,40),account_id=String(body.account_id||"");
   if(!sender&&!identifier)return json({error:"sender or account_identifier required"},400);if(!account_id)return json({error:"account_id required"},400);
   const {data:acct}=await db.from("bank_accounts").select("id").eq("id",account_id).eq("user_id",user.id).single();if(!acct)return json({error:"Account not owned by user"},403);
+  if(identifier){const {error:accountUpdateError}=await db.from("bank_accounts").update({account_identifier:identifier}).eq("id",account_id).eq("user_id",user.id);if(accountUpdateError)return json({error:"Could not save the registered account identifier: "+accountUpdateError.message},400);}
   const ruleSender=identifier?"__account__:"+identifier:sender;const {error:up}=await db.from("sms_capture_account_rules").upsert({user_id:user.id,sender:ruleSender,account_identifier:identifier||null,account_id},{onConflict:"user_id,sender"});if(up)return json({error:up.message},400);return json({ok:true});
  }
  if(!["capture","dry-run","particulars","pending-particulars","particulars-batch"].includes(path))return json({error:"Use /register, /rule, /capture, /dry-run, /particulars, /pending-particulars, or /particulars-batch"},404);
