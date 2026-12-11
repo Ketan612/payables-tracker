@@ -39,7 +39,8 @@ export async function extractSmsWithAI(raw, deterministic, env = Deno.env) {
     JSON.stringify({ amount: deterministic.amount, direction: deterministic.direction, date: deterministic.date, account_identifier: deterministic.account_identifier, reference_number: deterministic.reference_number, description: deterministic.description }),
     "SMS:",
     raw
-  ].join("\n");
+  ].join("
+");
   try {
     const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", {
       method: "POST",
@@ -69,7 +70,8 @@ export async function extractSmsWithAI(raw, deterministic, env = Deno.env) {
     const merchant = clean(parsed.merchant) || counterparty;
     const purpose = clean(parsed.purpose, 80);
     const date = /^\d{4}-\d{2}-\d{2}$/.test(String(parsed.transaction_date || "")) ? parsed.transaction_date : null;
-    const accountDigits = String(parsed.account_identifier || "").replace(/\D/g, "");\n    const account = accountDigits ? accountDigits.slice(-4) : null;
+    const accountDigits = String(parsed.account_identifier || "").replace(/\D/g, "");
+    const account = accountDigits ? accountDigits.slice(-4) : null;
     const reference = String(parsed.reference_number || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 40) || null;
     const payment = ["UPI", "IMPS", "NEFT", "CARD", "ATM", "CASH", "OTHER"].includes(parsed.payment_method) ? parsed.payment_method : null;
     const aiDirection = type === "debit" ? "out" : type === "credit" ? "in" : null;
