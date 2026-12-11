@@ -62,7 +62,7 @@ export function parseSms(raw) {
 
   const acct = text.match(/(?:A\/?C|account|acct|acc)\s*(?:no\.?|number)?\s*[:#-]?\s*([Xx*•-]*\d{2,})/i);
   const visibleAccountDigits = acct ? (acct[1].match(/\d+/g) || []).join("") : "";
-  // Match masked account formats by their configured final four-digit suffix.
+  // Preserve every visible account digit; matching compares from the right-hand suffix.
   const accountIdentifier = visibleAccountDigits || null;
 
   const ref = text.match(/\b(?:ref(?:erence)?\s*(?:no\.?|number)?|refno|utr|upi\s*(?:ref(?:erence)?\s*)?(?:no\.?|number)?)\s*[:#-]?\s*(\d{6,})\b/i);
