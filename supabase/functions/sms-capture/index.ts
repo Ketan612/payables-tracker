@@ -231,7 +231,7 @@ Deno.serve(async req=>{
  if(ai){
   const amountConflict=ai.amount!==null&&parsed.amount!==null&&Math.abs(ai.amount-parsed.amount)>0.01;
   const dateConflict=ai.date&&parsed.date&&ai.date!==parsed.date;
-  const accountConflict=ai.account_identifier&&parsed.account_identifier&&ai.account_identifier!==parsed.account_identifier;
+  const accountConflict=Boolean(ai.account_identifier&&parsed.account_identifier&&!accountIdentifiersMatch(ai.account_identifier,parsed.account_identifier));
   const referenceConflict=ai.reference_number&&parsed.reference_number&&ai.reference_number!==parsed.reference_number;
   const conflict=Boolean(ai.direction_conflict||amountConflict||dateConflict||accountConflict||referenceConflict);
   if(ai.merchant)parsed.description=combineMerchantPurpose(ai.merchant,ai.purpose,parsed.description);
