@@ -63,7 +63,7 @@ export function parseSms(raw) {
   const acct = text.match(/(?:A\/?C|account|acct|acc)\s*(?:no\.?|number)?\s*[:#-]?\s*([Xx*•-]*\d{2,})/i);
   const visibleAccountDigits = acct ? (acct[1].match(/\d+/g) || []).join("") : "";
   // Match masked account formats by their configured final four-digit suffix.
-  const accountIdentifier = visibleAccountDigits ? visibleAccountDigits.slice(-4) : null;
+  const accountIdentifier = visibleAccountDigits || null;
 
   const ref = text.match(/\b(?:ref(?:erence)?\s*(?:no\.?|number)?|refno|utr|upi\s*(?:ref(?:erence)?\s*)?(?:no\.?|number)?)\s*[:#-]?\s*(\d{6,})\b/i);
   const referenceNumber = ref?.[1] || null;
@@ -139,7 +139,7 @@ export function combineMerchantPurpose(merchant, purpose, existingDescription = 
   return name;
 }
 
-export function hasCompleteDeterministicTransaction(parsed) {
+export function accountIdentifiersMatch(observed, configured) {\n  const observedDigits = String(observed || "").replace(/\\D/g, "");\n  const configuredDigits = String(configured || "").replace(/\\D/g, "");\n  if (!observedDigits || !configuredDigits) return false;\n  return observedDigits.endsWith(configuredDigits) || configuredDigits.endsWith(observedDigits);\n}\n\nexport function hasCompleteDeterministicTransaction(parsed) {
   return Boolean(parsed)
     && Number.isFinite(Number(parsed.amount))
     && Number(parsed.amount) > 0
