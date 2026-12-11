@@ -139,7 +139,14 @@ export function combineMerchantPurpose(merchant, purpose, existingDescription = 
   return name;
 }
 
-export function accountIdentifiersMatch(observed, configured) {\n  const observedDigits = String(observed || "").replace(/\\D/g, "");\n  const configuredDigits = String(configured || "").replace(/\\D/g, "");\n  if (!observedDigits || !configuredDigits) return false;\n  return observedDigits.endsWith(configuredDigits) || configuredDigits.endsWith(observedDigits);\n}\n\nexport function hasCompleteDeterministicTransaction(parsed) {
+export function accountIdentifiersMatch(observed, configured) {
+  const observedDigits = String(observed || "").replace(/\D/g, "");
+  const configuredDigits = String(configured || "").replace(/\D/g, "");
+  if (!observedDigits || !configuredDigits) return false;
+  return observedDigits.endsWith(configuredDigits) || configuredDigits.endsWith(observedDigits);
+}
+
+export function hasCompleteDeterministicTransaction(parsed) {
   return Boolean(parsed)
     && Number.isFinite(Number(parsed.amount))
     && Number(parsed.amount) > 0
