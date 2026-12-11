@@ -4,6 +4,10 @@ const narrationEnd = /(?=\s+(?:ref(?:erence)?\s*(?:no\.?|number)?|refno|utr|upi\
 
 /** Extract a counterparty from common bank narration styles without swallowing bank boilerplate. */
 function extractCounterparty(text, direction) {
+  // DBT / government benefit credits commonly have no named sender.
+  if (direction === "in" && /\bDBT\s*\/\s*(?:GOVT|GOVERNMENT)\.?\s*PAYMENT\b|\b(?:GOVT|GOVERNMENT)\.?\s*(?:DBT\s*)?PAYMENT\b/i.test(text)) {
+    return "DBT Government Payment";
+  }
   // Bank narration sometimes appends the beneficiary as "; NAME credited/debited".
   // This explicit counterparty marker takes precedence over later security phone numbers.
   const bankCounterpartyPattern = /(?:^|[;,])\s*([A-Z][A-Z0-9 ._'&-]{1,55}?)\s+(?:credited|debited)\b/gi;
@@ -49,15 +53,17 @@ export function parseSms(raw) {
   }
   const amount = rawAmount ? Number(rawAmount.replace(/,/g, "")) : null;
 
-  const accountAction = text.match(/\b(?:a\/?c|account|acct)\b(?:\s*(?:no\.?|number))?(?:\s*[:#-]?\s*[x*•-]*\d{2,})?(?:\s+(?:has\s+been|is))?\s+(debited|credited)\b/i);
+  const accountAction = text.match(/\b(?:a\/?c|account|acct|acc)\b(?:\s*(?:no\.?|number))?(?:\s*[:#-]?\s*[x*•-]*\d{2,})?(?:\s+(?:has\s+been|is))?\s+(debited|credited)\b/i);
   const debit = /\b(debited|debit|spent|paid|purchase|withdrawn|sent|trf\s+to|transfer\s+to|transferred\s+to)\b/i.test(text);
   const credit = /\b(credited|credit|received|refund|cashback|deposited|trf\s+from|transfer\s+from|transferred\s+from)\b/i.test(text);
   const direction = accountAction
     ? (accountAction[1].toLowerCase() === "debited" ? "out" : "in")
     : debit && !credit ? "out" : credit && !debit ? "in" : null;
 
-  const acct = text.match(/(?:A\/?C|account|acct)\s*(?:no\.?|number)?\s*[:#-]?\s*([Xx*•-]*\d{2,})/i);
-  const accountIdentifier = acct ? (acct[1].match(/\d+/g) || []).join("") || null : null;
+  const acct = text.match(/(?:A\/?C|account|acct|acc)\s*(?:no\.?|number)?\s*[:#-]?\s*([Xx*•-]*\d{2,})/i);
+  const visibleAccountDigits = acct ? (acct[1].match(/\d+/g) || []).join("") : "";
+  // Preserve every visible account digit; matching compares from the right-hand suffix.
+  const accountIdentifier = visibleAccountDigits || null;
 
   const ref = text.match(/\b(?:ref(?:erence)?\s*(?:no\.?|number)?|refno|utr|upi\s*(?:ref(?:erence)?\s*)?(?:no\.?|number)?)\s*[:#-]?\s*(\d{6,})\b/i);
   const referenceNumber = ref?.[1] || null;
@@ -131,6 +137,13 @@ export function combineMerchantPurpose(merchant, purpose, existingDescription = 
   const separator = existing.slice(name.length).match(/^\s+(?:-|–|—|:)\s+/);
   if (prefix && separator) return existing;
   return name;
+}
+
+export function accountIdentifiersMatch(observed, configured) {
+  const observedDigits = String(observed || "").replace(/\D/g, "");
+  const configuredDigits = String(configured || "").replace(/\D/g, "");
+  if (!observedDigits || !configuredDigits) return false;
+  return observedDigits.endsWith(configuredDigits) || configuredDigits.endsWith(observedDigits);
 }
 
 export function hasCompleteDeterministicTransaction(parsed) {

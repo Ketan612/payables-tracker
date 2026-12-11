@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseSms, normalizeMerchantKey, isMerchantCandidate, buildParticularSuggestions, combineMerchantPurpose, hasCompleteDeterministicTransaction } from "../supabase/functions/sms-capture/sms-parser.js";
+import { parseSms, normalizeMerchantKey, isMerchantCandidate, buildParticularSuggestions, combineMerchantPurpose, hasCompleteDeterministicTransaction, accountIdentifiersMatch } from "../supabase/functions/sms-capture/sms-parser.js";
 
 test("ICICI account debit stays a debit when the beneficiary is described as credited", () => {
   const parsed = parseSms("ICICI Bank Acct XX157 debited for Rs 9140.00 on 21-Nov-26; CHETAN RAVINDRA credited. UPI:750372998883. Call 18002662 for dispute. SMS BLOCK 157 to 9215676766");
@@ -57,7 +57,6 @@ test("valid leap-day dates are retained", () => {
   assert.equal(parsed.reason, null);
 });
 
-
 test("merchant keys normalize case and punctuation for repeat visits", () => {
   assert.equal(normalizeMerchantKey("Raj Market"), "raj market");
   assert.equal(normalizeMerchantKey(" RAJ-MARKET "), "raj market");
@@ -92,7 +91,6 @@ test("unrecognized SMS never falls back to exposing the complete message as merc
   assert.equal(isMerchantCandidate(parsed.description), false);
 });
 
-
 test("transfer narration preserves counterparty and purpose instead of truncating to the name", () => {
   const parsed = parseSms("A/c XX3142 debited by Rs 780 on 03-Dec-2026 trf to Ketan - Monthly Expense Ref 633584495527");
   assert.equal(parsed.description, "Ketan - Monthly Expense");
@@ -105,7 +103,6 @@ test("merchant-purpose merge rejects bank boilerplate and does not invent a purp
   assert.equal(combineMerchantPurpose("Ketan", "UPI reference 123456789", "Ketan"), "Ketan");
   assert.equal(combineMerchantPurpose("Unknown merchant", "Monthly Expense", "Unknown merchant"), "Unknown merchant");
 });
-
 
 test("numeric dates use Indian day-first order", () => {
   assert.equal(parseSms("A/c X0000 debited by Rs 4083.80 on 03-12-2026 trf to Amazon Pay Refno 837261940582").date, "2026-12-03");
@@ -129,7 +126,6 @@ test("incomplete deterministic data is not eligible for AI-outage fallback", () 
   const parsed = parseSms("A/c X0000 debited Rs 50");
   assert.equal(hasCompleteDeterministicTransaction(parsed), false);
 });
-
 
 test("incoming transfer from counterparty is parsed deterministically during AI fallback", () => {
   const parsed = parseSms("A/C X3142 credited by 5.00 on date 03Dec26 trf from Arihant Vinod Bokadiya Refno 670326413492");
@@ -179,4 +175,26 @@ test("incoming amount phrase credited by numeric amount is not mistaken for a co
   assert.equal(parsed.direction, "in");
   assert.equal(parsed.description, "Unknown merchant");
   assert.equal(hasCompleteDeterministicTransaction(parsed), false);
+});
+
+test("SBI DBT government credit preserves all visible account digits for suffix matching", () => {
+  const parsed = parseSms("Dear Customer, DBT/Govt. payment of Rs. 1,500.00 credited to your Acc No. XXXXX663142 on 10/12/26-SBI");
+  assert.equal(parsed.amount, 1500);
+  assert.equal(parsed.direction, "in");
+  assert.equal(parsed.date, "2026-12-10");
+  assert.equal(parsed.account_identifier, "663142");
+  assert.equal(parsed.description, "DBT Government Payment");
+  assert.equal(parsed.reason, null);
+  assert.equal(hasCompleteDeterministicTransaction(parsed), true);
+});
+
+test("account identifiers match from the right using full or partial configured values", () => {
+  assert.equal(parseSms("A/c 33697663142 credited with Rs 250 on 10/12/26").account_identifier, "33697663142");
+  assert.equal(parseSms("A/c XXXXX663142 credited with Rs 250 on 10/12/26").account_identifier, "663142");
+  assert.equal(accountIdentifiersMatch("33697663142", "33697663142"), true);
+  assert.equal(accountIdentifiersMatch("663142", "33697663142"), true);
+  assert.equal(accountIdentifiersMatch("33697663142", "663142"), true);
+  assert.equal(accountIdentifiersMatch("663142", "3142"), true);
+  assert.equal(accountIdentifiersMatch("663142", "763124"), false);
+  assert.equal(accountIdentifiersMatch("157", "157"), true);
 });

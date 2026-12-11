@@ -115,13 +115,10 @@ async function renderAccountManager(){
    if(!targetAccount){alert("Select a Cash Book account.");return}
    saveBtn.disabled=true;
    try{
-    const sender="__account__:"+identifier;
-    const {data:duplicate,error:lookupError}=await sb.from("sms_capture_account_rules").select("id,account_id").eq("user_id",user.id).eq("sender",sender).maybeSingle();
-    if(lookupError)throw lookupError;
-    if(duplicate&&duplicate.id!==mappingId)throw new Error("This SMS identifier is already mapped. Edit the existing mapping instead.");
-    const payload={user_id:user.id,sender,account_identifier:identifier,account_id:targetAccount};
-    const result=isNew?await sb.from("sms_capture_account_rules").insert(payload):await sb.from("sms_capture_account_rules").update({sender,account_identifier:identifier,account_id:targetAccount}).eq("id",mappingId).eq("user_id",user.id);
-    if(result.error)throw result.error;
+    const {error:saveError}=await sb.rpc("save_bank_account_sms_mapping",{
+     p_account_id:targetAccount,p_identifier:identifier,p_mapping_id:isNew?null:mappingId
+    });
+    if(saveError)throw saveError;
     await loadMappings();
     $("accountLoadStatus").textContent="SMS mapping saved.";
     $("accountLoadStatus").className="status success";

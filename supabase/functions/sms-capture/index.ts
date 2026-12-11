@@ -3,7 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Content-Type":"application/json"};
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:cors});
 const sha=async(s:string)=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)))).map(b=>b.toString(16).padStart(2,"0")).join("");
-import { parseSms, normalizeMerchantKey, isMerchantCandidate, buildParticularSuggestions, combineMerchantPurpose, hasCompleteDeterministicTransaction, canPostSmsTransaction } from "./sms-parser.js";
+import { parseSms, normalizeMerchantKey, isMerchantCandidate, buildParticularSuggestions, combineMerchantPurpose, hasCompleteDeterministicTransaction, canPostSmsTransaction, accountIdentifiersMatch } from "./sms-parser.js";
 import { extractSmsWithAI } from "./ai-extractor.js";
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
@@ -22,6 +22,7 @@ Deno.serve(async req=>{
   const sender=String(body.sender||"").trim().slice(0,100),identifier=String(body.account_identifier||"").trim().toUpperCase().slice(0,40),account_id=String(body.account_id||"");
   if(!sender&&!identifier)return json({error:"sender or account_identifier required"},400);if(!account_id)return json({error:"account_id required"},400);
   const {data:acct}=await db.from("bank_accounts").select("id").eq("id",account_id).eq("user_id",user.id).single();if(!acct)return json({error:"Account not owned by user"},403);
+  if(identifier){const {error:accountUpdateError}=await db.from("bank_accounts").update({account_identifier:identifier}).eq("id",account_id).eq("user_id",user.id);if(accountUpdateError)return json({error:"Could not save the registered account identifier: "+accountUpdateError.message},400);}
   const ruleSender=identifier?"__account__:"+identifier:sender;const {error:up}=await db.from("sms_capture_account_rules").upsert({user_id:user.id,sender:ruleSender,account_identifier:identifier||null,account_id},{onConflict:"user_id,sender"});if(up)return json({error:up.message},400);return json({ok:true});
  }
  if(!["capture","dry-run","particulars","pending-particulars","particulars-batch"].includes(path))return json({error:"Use /register, /rule, /capture, /dry-run, /particulars, /pending-particulars, or /particulars-batch"},404);
@@ -44,7 +45,7 @@ Deno.serve(async req=>{
   if(ai){
    const amountConflict=ai.amount!==null&&deterministic.amount!==null&&Math.abs(ai.amount-deterministic.amount)>0.01;
    const dateConflict=Boolean(ai.date&&deterministic.date&&ai.date!==deterministic.date);
-   const accountConflict=Boolean(ai.account_identifier&&deterministic.account_identifier&&ai.account_identifier!==deterministic.account_identifier);
+   const accountConflict=Boolean(ai.account_identifier&&deterministic.account_identifier&&!accountIdentifiersMatch(ai.account_identifier,deterministic.account_identifier));
    const referenceConflict=Boolean(ai.reference_number&&deterministic.reference_number&&ai.reference_number!==deterministic.reference_number);
    conflict=Boolean(ai.direction_conflict||amountConflict||dateConflict||accountConflict||referenceConflict);
    if(ai.merchant)parsed.description=combineMerchantPurpose(ai.merchant,ai.purpose,parsed.description);
@@ -231,7 +232,7 @@ Deno.serve(async req=>{
  if(ai){
   const amountConflict=ai.amount!==null&&parsed.amount!==null&&Math.abs(ai.amount-parsed.amount)>0.01;
   const dateConflict=ai.date&&parsed.date&&ai.date!==parsed.date;
-  const accountConflict=ai.account_identifier&&parsed.account_identifier&&ai.account_identifier!==parsed.account_identifier;
+  const accountConflict=Boolean(ai.account_identifier&&parsed.account_identifier&&!accountIdentifiersMatch(ai.account_identifier,parsed.account_identifier));
   const referenceConflict=ai.reference_number&&parsed.reference_number&&ai.reference_number!==parsed.reference_number;
   const conflict=Boolean(ai.direction_conflict||amountConflict||dateConflict||accountConflict||referenceConflict);
   if(ai.merchant)parsed.description=combineMerchantPurpose(ai.merchant,ai.purpose,parsed.description);
@@ -259,7 +260,7 @@ Deno.serve(async req=>{
  }
  const suggestedParticulars=buildParticularSuggestions(savedParticulars);
 
- let accountId=null,matchedBy=null,accountMappingAmbiguous=false;if(parsed.account_identifier){const {data:rules,error:rulesError}=await db.from("sms_capture_account_rules").select("account_id,account_identifier").eq("user_id",userId).not("account_identifier","is",null);if(rulesError){await logEvent({user_id:userId,event_type:"capture",outcome:"account_mapping_lookup_failed",sender,account_identifier:parsed.account_identifier,http_status:500,detail:rulesError.message});return json({error:"Account mapping lookup failed"},500)}const matches=(rules||[]).filter((r:any)=>(String(r.account_identifier||"").match(/\d+/g)||[]).join("")===parsed.account_identifier);const uniqueAccounts=[...new Set(matches.map((r:any)=>r.account_id))];if(uniqueAccounts.length===1){accountId=uniqueAccounts[0];matchedBy="account_identifier_digits"}else if(uniqueAccounts.length>1){accountMappingAmbiguous=true}}
+ let accountId=null,matchedBy=null,accountMappingAmbiguous=false;if(parsed.account_identifier){const {data:rules,error:rulesError}=await db.from("sms_capture_account_rules").select("account_id,account_identifier").eq("user_id",userId).not("account_identifier","is",null);if(rulesError){await logEvent({user_id:userId,event_type:"capture",outcome:"account_mapping_lookup_failed",sender,account_identifier:parsed.account_identifier,http_status:500,detail:rulesError.message});return json({error:"Account mapping lookup failed"},500)}const matches=(rules||[]).filter((r:any)=>accountIdentifiersMatch(parsed.account_identifier,r.account_identifier));const uniqueAccounts=[...new Set(matches.map((r:any)=>r.account_id))];if(uniqueAccounts.length===1){accountId=uniqueAccounts[0];matchedBy="account_identifier_digits"}else if(uniqueAccounts.length>1){accountMappingAmbiguous=true}}
  if(!accountId&&!accountMappingAmbiguous&&sender){const {data:rule}=await db.from("sms_capture_account_rules").select("account_id").eq("user_id",userId).eq("sender",sender).maybeSingle();if(rule?.account_id){accountId=rule.account_id;matchedBy="sender"}}
  if(!accountId&&!accountMappingAmbiguous){const {data:rule}=await db.from("sms_capture_account_rules").select("account_id").eq("user_id",userId).eq("sender","__default__").maybeSingle();accountId=rule?.account_id||null;if(accountId)matchedBy="default"} if(accountId){const {data:activeAccount,error:activeAccountError}=await db.from("bank_accounts").select("id").eq("id",accountId).eq("user_id",userId).eq("is_active",true).maybeSingle();if(activeAccountError){await logEvent({user_id:userId,event_type:"capture",outcome:"account_status_lookup_failed",sender,account_id:accountId,http_status:500,detail:activeAccountError.message});return json({error:"Account status lookup failed"},500)}if(!activeAccount){accountId=null;accountMappingAmbiguous=true;matchedBy="archived_account"}}
  let referenceDuplicate=null;
