@@ -5,7 +5,7 @@ const narrationEnd = /(?=\s+(?:ref(?:erence)?\s*(?:no\.?|number)?|refno|utr|upi\
 /** Extract a counterparty from common bank narration styles without swallowing bank boilerplate. */
 function extractCounterparty(text, direction) {
   // DBT / government benefit credits commonly have no named sender.
-  if (direction === "in" && /\\bDBT\\s*\\/\\s*(?:GOVT|GOVERNMENT)\\.?\\s*PAYMENT\\b|\\b(?:GOVT|GOVERNMENT)\\.?\\s*(?:DBT\\s*)?PAYMENT\\b/i.test(text)) {
+  if (direction === "in" && /\bDBT\s*\/\s*(?:GOVT|GOVERNMENT)\.?\s*PAYMENT\b|\b(?:GOVT|GOVERNMENT)\.?\s*(?:DBT\s*)?PAYMENT\b/i.test(text)) {
     return "DBT Government Payment";
   }
   // Bank narration sometimes appends the beneficiary as "; NAME credited/debited".
