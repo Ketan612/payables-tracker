@@ -3,7 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Content-Type":"application/json"};
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:cors});
 const sha=async(s:string)=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)))).map(b=>b.toString(16).padStart(2,"0")).join("");
-import { parseSms, normalizeMerchantKey, isMerchantCandidate, buildParticularSuggestions, combineMerchantPurpose, hasCompleteDeterministicTransaction, canPostSmsTransaction } from "./sms-parser.js";
+import { parseSms, normalizeMerchantKey, isMerchantCandidate, buildParticularSuggestions, combineMerchantPurpose, hasCompleteDeterministicTransaction, canPostSmsTransaction, accountIdentifiersMatch } from "./sms-parser.js";
 import { extractSmsWithAI } from "./ai-extractor.js";
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
@@ -44,7 +44,7 @@ Deno.serve(async req=>{
   if(ai){
    const amountConflict=ai.amount!==null&&deterministic.amount!==null&&Math.abs(ai.amount-deterministic.amount)>0.01;
    const dateConflict=Boolean(ai.date&&deterministic.date&&ai.date!==deterministic.date);
-   const accountConflict=Boolean(ai.account_identifier&&deterministic.account_identifier&&ai.account_identifier!==deterministic.account_identifier);
+   const accountConflict=Boolean(ai.account_identifier&&deterministic.account_identifier&&!accountIdentifiersMatch(ai.account_identifier,deterministic.account_identifier));
    const referenceConflict=Boolean(ai.reference_number&&deterministic.reference_number&&ai.reference_number!==deterministic.reference_number);
    conflict=Boolean(ai.direction_conflict||amountConflict||dateConflict||accountConflict||referenceConflict);
    if(ai.merchant)parsed.description=combineMerchantPurpose(ai.merchant,ai.purpose,parsed.description);
