@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseSms, normalizeMerchantKey, isMerchantCandidate, buildParticularSuggestions, combineMerchantPurpose, hasCompleteDeterministicTransaction } from "../supabase/functions/sms-capture/sms-parser.js";
+import { parseSms, normalizeMerchantKey, isMerchantCandidate, buildParticularSuggestions, combineMerchantPurpose, hasCompleteDeterministicTransaction, accountIdentifiersMatch } from "../supabase/functions/sms-capture/sms-parser.js";
 
 test("ICICI account debit stays a debit when the beneficiary is described as credited", () => {
   const parsed = parseSms("ICICI Bank Acct XX157 debited for Rs 9140.00 on 21-Nov-26; CHETAN RAVINDRA credited. UPI:750372998883. Call 18002662 for dispute. SMS BLOCK 157 to 9215676766");
@@ -136,7 +136,7 @@ test("incoming transfer from counterparty is parsed deterministically during AI 
   assert.equal(parsed.amount, 5);
   assert.equal(parsed.direction, "in");
   assert.equal(parsed.date, "2026-12-03");
-  assert.equal(parsed.account_identifier, "3142");
+  assert.equal(parsed.account_identifier, "663142");
   assert.equal(parsed.reference_number, "670326413492");
   assert.equal(parsed.description, "Arihant Vinod Bokadiya");
   assert.equal(parsed.reason, null);
@@ -182,7 +182,7 @@ test("incoming amount phrase credited by numeric amount is not mistaken for a co
 });
 
 
-test("SBI DBT government credit parses Acc No masked suffix and posts to final four digits", () => {
+test("SBI DBT government credit preserves all visible account digits for suffix matching", () => {
   const parsed = parseSms("Dear Customer, DBT/Govt. payment of Rs. 1,500.00 credited to your Acc No. XXXXX663142 on 10/12/26-SBI");
   assert.equal(parsed.amount, 1500);
   assert.equal(parsed.direction, "in");
