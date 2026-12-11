@@ -60,6 +60,48 @@ Deno.serve(async req=>{
    // AI is enrichment only; deterministic facts remain usable when complete.
    status = hasCompleteDeterministicTransaction(deterministic) ? "fallback" : "failed";
   }
+  // Resolve the account using the same precedence as /capture, without writing anything.
+  const sender=String(body.sender||"").trim().slice(0,100);
+  let accountId:string|null=null,matchedBy:string|null=null,accountMappingAmbiguous=false;
+  let accountResolution="not_found";
+  let matchingAccountCount=0;
+  let matchedAccount:any=null;
+  if(deterministic.account_identifier){
+   const {data:rules,error:rulesError}=await db.from("sms_capture_account_rules")
+    .select("account_id,account_identifier").eq("user_id",userId).not("account_identifier","is",null);
+   if(rulesError)return json({error:"Account mapping lookup failed: "+rulesError.message},500);
+   const matches=(rules||[]).filter((r:any)=>accountIdentifiersMatch(deterministic.account_identifier,r.account_identifier));
+   const uniqueAccounts=[...new Set(matches.map((r:any)=>r.account_id))];
+   matchingAccountCount=uniqueAccounts.length;
+   if(uniqueAccounts.length===1){accountId=uniqueAccounts[0];matchedBy="account_identifier_digits";}
+   else if(uniqueAccounts.length>1){accountMappingAmbiguous=true;accountResolution="ambiguous";}
+  }
+  if(!accountId&&!accountMappingAmbiguous&&sender){
+   const {data:rule,error}=await db.from("sms_capture_account_rules").select("account_id")
+    .eq("user_id",userId).eq("sender",sender).maybeSingle();
+   if(error)return json({error:"Sender mapping lookup failed: "+error.message},500);
+   if(rule?.account_id){accountId=rule.account_id;matchedBy="sender";}
+  }
+  if(!accountId&&!accountMappingAmbiguous){
+   const {data:rule,error}=await db.from("sms_capture_account_rules").select("account_id")
+    .eq("user_id",userId).eq("sender","__default__").maybeSingle();
+   if(error)return json({error:"Default mapping lookup failed: "+error.message},500);
+   if(rule?.account_id){accountId=rule.account_id;matchedBy="default";}
+  }
+  if(accountId){
+   const {data:account,error}=await db.from("bank_accounts")
+    .select("id,account_name,is_active").eq("id",accountId).eq("user_id",userId).maybeSingle();
+   if(error)return json({error:"Account status lookup failed: "+error.message},500);
+   if(account?.is_active){
+    accountResolution="matched";
+    matchedAccount={id:account.id,name:account.account_name};
+   }else{
+    accountResolution="inactive";
+    accountMappingAmbiguous=true;
+    accountId=null;
+    matchedBy="inactive_account";
+   }
+  }
   return json({
    ok:true,mode:"dry_run",writes_performed:false,
    ai_configured:aiRun.enabled,ai_extraction_status:status,
@@ -73,6 +115,9 @@ Deno.serve(async req=>{
     direction_confirmed:ai.direction_confirmed
    }:null,
    final:parsed,direction_confirmed:directionConfirmed,conflict,
+   account_resolution:accountResolution,account_match_count:matchingAccountCount,
+   matched_by:matchedBy,matched_account:matchedAccount,
+   account_manual_review_required:accountMappingAmbiguous,
    error:aiRun.error||null
   });
  }
