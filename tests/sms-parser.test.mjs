@@ -180,3 +180,20 @@ test("incoming amount phrase credited by numeric amount is not mistaken for a co
   assert.equal(parsed.description, "Unknown merchant");
   assert.equal(hasCompleteDeterministicTransaction(parsed), false);
 });
+
+
+test("SBI DBT government credit parses Acc No masked suffix and posts to final four digits", () => {
+  const parsed = parseSms("Dear Customer, DBT/Govt. payment of Rs. 1,500.00 credited to your Acc No. XXXXX663142 on 10/12/26-SBI");
+  assert.equal(parsed.amount, 1500);
+  assert.equal(parsed.direction, "in");
+  assert.equal(parsed.date, "2026-12-10");
+  assert.equal(parsed.account_identifier, "3142");
+  assert.equal(parsed.description, "DBT Government Payment");
+  assert.equal(parsed.reason, null);
+  assert.equal(hasCompleteDeterministicTransaction(parsed), true);
+});
+
+test("Acc No and masked account identifiers normalize to the final four digits", () => {
+  assert.equal(parseSms("A/c XXXXX663142 credited with Rs 250 on 10/12/26").account_identifier, "3142");
+  assert.equal(parseSms("Acc No. XX157 credited with Rs 250 on 10/12/26").account_identifier, "157");
+});
