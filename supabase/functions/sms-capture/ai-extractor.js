@@ -39,8 +39,7 @@ export async function extractSmsWithAI(raw, deterministic, env = Deno.env) {
     JSON.stringify({ amount: deterministic.amount, direction: deterministic.direction, date: deterministic.date, account_identifier: deterministic.account_identifier, reference_number: deterministic.reference_number, description: deterministic.description }),
     "SMS:",
     raw
-  ].join("
-");
+  ].join("\n");
   try {
     const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", {
       method: "POST",
