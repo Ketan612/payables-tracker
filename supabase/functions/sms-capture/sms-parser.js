@@ -3,7 +3,7 @@ const months = {jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov
 const narrationEnd = /(?=\s+(?:ref(?:erence)?\s*(?:no\.?|number)?|refno|utr|upi\s*(?:ref|no)?|imps\s*(?:ref|no)?|neft\s*(?:ref|no)?|rtgs\s*(?:ref|no)?|on\s+date|dated|value\s+date|available\s+balance|avl\.?\s+bal|bal(?:ance)?\s+is|if\s+not|call\s+|sms\s+block|for\s+dispute|txn\s+id|transaction\s+id)\b|[.;]|$)/i;
 
 /** Extract a counterparty from common bank narration styles without swallowing bank boilerplate. */
-function extractCounterparty(text, direction) {
+function extractCounterparty(text, direction) {\n  // DBT / government benefit credits commonly have no named sender.\n  if (direction === "in" && /\\bDBT\\s*\\/\\s*(?:GOVT|GOVERNMENT)\\.?\\s*PAYMENT\\b|\\b(?:GOVT|GOVERNMENT)\\.?\\s*(?:DBT\\s*)?PAYMENT\\b/i.test(text)) {\n    return "DBT Government Payment";\n  }
   // Bank narration sometimes appends the beneficiary as "; NAME credited/debited".
   // This explicit counterparty marker takes precedence over later security phone numbers.
   const bankCounterpartyPattern = /(?:^|[;,])\s*([A-Z][A-Z0-9 ._'&-]{1,55}?)\s+(?:credited|debited)\b/gi;
@@ -49,15 +49,15 @@ export function parseSms(raw) {
   }
   const amount = rawAmount ? Number(rawAmount.replace(/,/g, "")) : null;
 
-  const accountAction = text.match(/\b(?:a\/?c|account|acct)\b(?:\s*(?:no\.?|number))?(?:\s*[:#-]?\s*[x*•-]*\d{2,})?(?:\s+(?:has\s+been|is))?\s+(debited|credited)\b/i);
+  const accountAction = text.match(/\b(?:a\/?c|account|acct|acc)\b(?:\s*(?:no\.?|number))?(?:\s*[:#-]?\s*[x*•-]*\d{2,})?(?:\s+(?:has\s+been|is))?\s+(debited|credited)\b/i);
   const debit = /\b(debited|debit|spent|paid|purchase|withdrawn|sent|trf\s+to|transfer\s+to|transferred\s+to)\b/i.test(text);
   const credit = /\b(credited|credit|received|refund|cashback|deposited|trf\s+from|transfer\s+from|transferred\s+from)\b/i.test(text);
   const direction = accountAction
     ? (accountAction[1].toLowerCase() === "debited" ? "out" : "in")
     : debit && !credit ? "out" : credit && !debit ? "in" : null;
 
-  const acct = text.match(/(?:A\/?C|account|acct)\s*(?:no\.?|number)?\s*[:#-]?\s*([Xx*•-]*\d{2,})/i);
-  const accountIdentifier = acct ? (acct[1].match(/\d+/g) || []).join("") || null : null;
+  const acct = text.match(/(?:A\/?C|account|acct|acc)\s*(?:no\.?|number)?\s*[:#-]?\s*([Xx*•-]*\d{2,})/i);
+  const visibleAccountDigits = acct ? (acct[1].match(/\d+/g) || []).join("") : "";\n  // Match masked account formats by their configured final four-digit suffix.\n  const accountIdentifier = visibleAccountDigits ? visibleAccountDigits.slice(-4) : null;
 
   const ref = text.match(/\b(?:ref(?:erence)?\s*(?:no\.?|number)?|refno|utr|upi\s*(?:ref(?:erence)?\s*)?(?:no\.?|number)?)\s*[:#-]?\s*(\d{6,})\b/i);
   const referenceNumber = ref?.[1] || null;
