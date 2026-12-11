@@ -136,7 +136,7 @@ test("incoming transfer from counterparty is parsed deterministically during AI 
   assert.equal(parsed.amount, 5);
   assert.equal(parsed.direction, "in");
   assert.equal(parsed.date, "2026-12-03");
-  assert.equal(parsed.account_identifier, "663142");
+  assert.equal(parsed.account_identifier, "3142");
   assert.equal(parsed.reference_number, "670326413492");
   assert.equal(parsed.description, "Arihant Vinod Bokadiya");
   assert.equal(parsed.reason, null);
@@ -187,7 +187,7 @@ test("SBI DBT government credit preserves all visible account digits for suffix 
   assert.equal(parsed.amount, 1500);
   assert.equal(parsed.direction, "in");
   assert.equal(parsed.date, "2026-12-10");
-  assert.equal(parsed.account_identifier, "3142");
+  assert.equal(parsed.account_identifier, "663142");
   assert.equal(parsed.description, "DBT Government Payment");
   assert.equal(parsed.reason, null);
   assert.equal(hasCompleteDeterministicTransaction(parsed), true);
