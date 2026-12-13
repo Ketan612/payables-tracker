@@ -185,3 +185,18 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .cashbook-header .cashbook-header-actions .admin-monitor-link{background:#f8eedb!important;color:#785729!important;border-color:#f8eedb!important}
 .cashbook-header #cashbookAdminLink[hidden]{display:none!important}
 @media(max-width:380px){.cashbook-header .cashbook-topbar{grid-template-columns:74px minmax(0,1fr)!important}.cashbook-header .cashbook-topbar>.home-action{width:74px!important;min-width:74px!important}.cashbook-header .cashbook-header-actions .top-action{font-size:11px!important;padding:7px 4px!important}}
+
+
+/* Prevent long Indian currency values from crossing ledger columns on narrow phones. */
+@media(max-width:420px){
+ .txn-table.ledger-table td.num{
+  box-sizing:border-box!important;
+  min-width:0!important;
+  padding-left:1px!important;
+  padding-right:1px!important;
+  font-size:8px!important;
+  letter-spacing:-.055em!important;
+  font-variant-numeric:tabular-nums!important;
+  white-space:nowrap!important;
+ }
+}
