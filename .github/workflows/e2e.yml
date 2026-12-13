@@ -110,6 +110,36 @@ jobs:
           printf '%s' "$response" | jq '{mode,writes_performed,ai_extraction_status,deterministic,final,error}'
           printf '%s' "$response" | jq -e --arg ref "$sms_ref" '.ok == true and .mode == "dry_run" and .writes_performed == false and .deterministic.amount == 5 and .deterministic.direction == "in" and .deterministic.date == "2026-12-03" and .deterministic.account_identifier == "3142" and .deterministic.reference_number == $ref and .deterministic.description == "Arihant Vinod Bokadiya"' >/dev/null
 
+
+  production-write-cleanup-e2e:
+    # Manual opt-in on main only. The test itself also hard-fails unless the
+    # authenticated identity and Supabase project match the allowlist.
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
+    needs: safe-regressions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      TEST_USER_EMAIL: ${{ secrets.TEST_USER_EMAIL }}
+      TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - name: Validate production test configuration without printing secrets
+        run: |
+          test -n "$TEST_USER_EMAIL"
+          test -n "$TEST_USER_PASSWORD"
+          test -n "$SUPABASE_URL"
+          test -n "$SUPABASE_ANON_KEY"
+          test "$(printf '%s' "$TEST_USER_EMAIL" | tr '[:upper:]' '[:lower:]')" = "ketansoni1206@gmail.com"
+          test "${SUPABASE_URL%/}" = "https://magxbczgrxeyprjyborr.supabase.co"
+      - name: Run allowlisted production write test with mandatory cleanup assertion
+        run: npx playwright test tests/e2e/production-write-cleanup.spec.ts --project=chromium
+
   production-readonly-smoke:
     if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
     needs: safe-regressions
@@ -132,6 +162,6 @@ jobs:
       - name: Run production read-only browser smoke
         run: npx playwright test tests/e2e/production-readonly-smoke.spec.ts --project=chromium
 
-# The write-based acceptance suite runs only on the isolated Issue 62 branch.
-# Main-branch SMS verification is read-only and uses the dedicated capture token.
-# Production browser coverage remains read-only and manual via workflow_dispatch.
+# General multi-table write journeys remain disabled against production until cleanup is complete.
+# A separate, narrowly allowlisted production test writes one temporary bank-account row
+# for ketansoni1206@gmail.com and fails unless finally-cleanup is verified.
