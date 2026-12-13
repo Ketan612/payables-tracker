@@ -130,13 +130,37 @@ jobs:
           node-version: 22
       - run: npm install
       - name: Validate production test configuration without printing secrets
+        shell: bash
         run: |
-          test -n "$TEST_USER_EMAIL"
-          test -n "$TEST_USER_PASSWORD"
-          test -n "$SUPABASE_URL"
-          test -n "$SUPABASE_ANON_KEY"
-          test "$(printf '%s' "$TEST_USER_EMAIL" | tr '[:upper:]' '[:lower:]')" = "ketansoni1206@gmail.com"
-          test "${SUPABASE_URL%/}" = "https://magxbczgrxeyprjyborr.supabase.co"
+          set -euo pipefail
+          check_required() {
+            local name="$1"
+            local value="$2"
+            if [[ -z "$value" ]]; then
+              echo "CONFIG CHECK FAILED: $name is empty"
+              return 1
+            fi
+            echo "CONFIG CHECK PASSED: $name is present"
+          }
+          check_required TEST_USER_EMAIL "$TEST_USER_EMAIL"
+          check_required TEST_USER_PASSWORD "$TEST_USER_PASSWORD"
+          check_required SUPABASE_URL "$SUPABASE_URL"
+          check_required SUPABASE_ANON_KEY "$SUPABASE_ANON_KEY"
+
+          normalized_email="$(printf '%s' "$TEST_USER_EMAIL" | tr '[:upper:]' '[:lower:]' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+          normalized_url="$(printf '%s' "$SUPABASE_URL" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | sed 's:/*$::')"
+
+          if [[ "$normalized_email" != "ketansoni1206@gmail.com" ]]; then
+            echo "CONFIG CHECK FAILED: TEST_USER_EMAIL is not the allowlisted test identity"
+            exit 1
+          fi
+          echo "CONFIG CHECK PASSED: TEST_USER_EMAIL matches the allowlisted test identity"
+
+          if [[ "$normalized_url" != "https://magxbczgrxeyprjyborr.supabase.co" ]]; then
+            echo "CONFIG CHECK FAILED: SUPABASE_URL is not the allowlisted production project"
+            exit 1
+          fi
+          echo "CONFIG CHECK PASSED: SUPABASE_URL matches the allowlisted production project"
       - name: Run allowlisted production write test with mandatory cleanup assertion
         run: npx playwright test tests/e2e/production-write-cleanup.spec.ts --project=chromium
 
