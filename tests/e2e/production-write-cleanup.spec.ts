@@ -84,17 +84,24 @@ test("production test account can write and always cleans its own test bank acco
     expect(visible[0].id).toBe(inserted[0].id);
   } finally {
     // Delete by both owner and unique marker; never issue an unscoped delete.
-    const deletion = await request.delete(
-      `${expectedProjectUrl}/rest/v1/bank_accounts?${filter}`,
-      { headers: headers(token) }
-    );
-    const deletionBody = await deletion.text();
-    if (!deletion.ok()) {
-      cleanupError = new Error(`Cleanup DELETE failed: ${deletion.status()} ${deletionBody}`);
-    } else {
+    // Retry transient failures, and verify absence after each attempt.
+    for (let attempt = 1; attempt <= 3; attempt++) {
       try {
+        const deletion = await request.delete(
+          `${expectedProjectUrl}/rest/v1/bank_accounts?${filter}`,
+          { headers: headers(token), timeout: 15000 }
+        );
+        const deletionBody = await deletion.text();
+        if (!deletion.ok()) {
+          cleanupError = new Error(`Cleanup DELETE attempt ${attempt} failed: ${deletion.status()} ${deletionBody}`);
+          continue;
+        }
         const remaining = await rows(request, token, `select=id&${filter}`);
-        if (remaining.length !== 0) cleanupError = new Error(`Cleanup verification failed: ${remaining.length} test record(s) remain.`);
+        if (remaining.length === 0) {
+          cleanupError = undefined;
+          break;
+        }
+        cleanupError = new Error(`Cleanup verification attempt ${attempt}: ${remaining.length} test record(s) remain.`);
       } catch (error) {
         cleanupError = error;
       }
