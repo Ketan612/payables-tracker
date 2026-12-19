@@ -193,8 +193,41 @@ test.describe.serial("transaction edit and delete — allowlisted production tes
     expect(categoryBox).not.toBeNull();
     expect(checkboxBox).not.toBeNull();
     expect(checkboxTextBox).not.toBeNull();
-    expect(Math.abs(typeBox!.y - categoryBox!.y)).toBeLessThan(10);
-    expect(checkboxTextBox!.x).toBeGreaterThan(checkboxBox!.x + checkboxBox!.width);
+    // On phones the fields are intentionally stacked, not squeezed side by side.
+    expect(categoryBox!.y).toBeGreaterThan(typeBox!.y + typeBox!.height - 2);
+    expect(Math.abs(checkboxTextBox!.y + checkboxTextBox!.height / 2 - (checkboxBox!.y + checkboxBox!.height / 2))).toBeLessThan(12);
+
+    const assertFormFitsViewport = async () => {
+      const dialogBox = await page.locator("#dlg").boundingBox();
+      expect(dialogBox).not.toBeNull();
+      expect(dialogBox!.x).toBeGreaterThanOrEqual(0);
+      expect(dialogBox!.x + dialogBox!.width).toBeLessThanOrEqual((await page.evaluate(() => innerWidth)) + 1);
+      const fields = page.locator("#form input:not([type=hidden]):visible, #form select:visible");
+      for (let i = 0; i < await fields.count(); i++) {
+        const box = await fields.nth(i).boundingBox();
+        if (!box) continue;
+        expect(box.x).toBeGreaterThanOrEqual(dialogBox!.x - 1);
+        expect(box.x + box.width).toBeLessThanOrEqual(dialogBox!.x + dialogBox!.width + 1);
+      }
+      const cancelBox = await page.locator("#cancel").boundingBox();
+      const saveBox = await page.locator("#form .actions button[type=submit]").boundingBox();
+      expect(cancelBox).not.toBeNull();
+      expect(saveBox).not.toBeNull();
+      expect(cancelBox!.x + cancelBox!.width).toBeLessThanOrEqual(saveBox!.x + 1);
+      expect(saveBox!.x + saveBox!.width).toBeLessThanOrEqual(dialogBox!.x + dialogBox!.width + 1);
+      expect(Math.abs(cancelBox!.width - saveBox!.width)).toBeLessThan(12);
+    };
+
+    await assertFormFitsViewport();
+    await page.locator("#createPayable").check();
+    await expect(page.locator("#payableFields")).toBeVisible();
+    await page.locator("#payableType").selectOption("person");
+    await assertFormFitsViewport();
+    await page.locator("#createPayable").uncheck();
+
+    await page.setViewportSize({ width: 320, height: 740 });
+    await assertFormFitsViewport();
+    await page.setViewportSize({ width: 390, height: 844 });
 
     await page.locator("#form .actions button:last-child").click();
     await expect(page.locator("#dlg")).not.toBeVisible();
