@@ -47,6 +47,6 @@ The transaction edit/delete Playwright suite is restricted to PR #89 and runs ag
 
 ## Migration history
 
-The connected production database reports 39 applied migrations. The repository contained 16 historical migration SQL files before this feature; five new SQL files were added for the five applied transaction edit/delete migrations. The remaining 18 historical migration SQL files are still not represented in the repository.
+The connected production database reports 41 applied migrations. The repository contained 16 historical migration SQL files before this feature; six new SQL files were added for the six applied transaction edit/delete migrations. The remaining 19 historical migration SQL files are still not represented in the repository.
 
 Do not run supabase db push, reset, repair migration history, or mark missing migrations applied until the absent SQL files have been recovered and compared with the live schema. Reconstructing a migration ledger from names alone is unsafe.

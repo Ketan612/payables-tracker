@@ -12,7 +12,7 @@ The feature is implemented on the existing PR #89 branch, feature/transaction-ed
 - The edit form loads the saved description, amount, date, due date, category, notes, payment source/account/card and participant split values.
 - Bank and wallet payment sources use the selected account; cash uses the Physical Cash account; card payments retain the selected card.
 - Shared participant shares must reconcile exactly to the master amount and each participant must belong to the authenticated user's account.
-- Existing linked payables remain linked. Their payment source cannot be changed from the master edit form.
+- Existing linked payables remain linked. Their payment source cannot be changed from the master edit form. An edit cannot convert a non-card transaction to credit_card unless its linked payable already exists.
 - If settlement/payment history exists, only description, date, due date, category and notes can change. Amount, split shares and payment source are locked so settlement records are not rewritten or discarded.
 - The database operation rechecks these rules under row locks; frontend controls are not the security boundary.
 
@@ -49,6 +49,7 @@ Applied to Supabase production main (project magxbczgrxeypryjborr):
 - 20261219111934_harden_linked_payable_settlement_checks
 - 20261219112701_lock_transaction_aggregate_dependencies
 - 20261219113152_restrict_cash_movement_trigger_rpc
+- 20261219113406_prevent_orphan_credit_card_transaction_edit
 
 Functions:
 - public.edit_transaction_aggregate(...)
@@ -68,6 +69,7 @@ Rollback-only SQL tests were executed inside explicit BEGIN ... ROLLBACK transac
 - A different auth identity cannot edit the allowlisted user's transaction.
 - Blocked operations leave the settlement and transaction data unchanged.
 - The Cash Book sync trigger still runs during an expense edit after direct RPC EXECUTE is revoked; authenticated cannot invoke the trigger function directly.
+- Changing a non-card transaction to credit_card without an existing linked payable is rejected and leaves the original payment method unchanged.
 
 No fixture transaction, settlement, person or cash movement from those SQL tests was committed; the test transactions were rolled back.
 

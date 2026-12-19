@@ -183,7 +183,7 @@ test.describe.serial("transaction edit and delete — allowlisted production tes
       return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
     }));
     await page.locator("#paymentMethod").selectOption("unpaid");
-    await page.locator("#form button[type=submit]").click();
+    await page.locator("#form .actions button:last-child").click();
     await expect(page.locator("#dlg")).not.toBeVisible();
 
     await page.reload();
@@ -204,7 +204,7 @@ test.describe.serial("transaction edit and delete — allowlisted production tes
     await page.locator("#amt").fill("25.50");
     await page.locator("#cat").selectOption("Other");
     await page.locator("#note").fill("E2E edit verification");
-    await page.locator("#form button[type=submit]").click();
+    await page.locator("#form .actions button:last-child").click();
 
     await expect(page.locator("#balanceDetailDlg")).toBeVisible();
     const updatedRow = page.locator("#list .item").filter({ hasText: updatedTitle });
@@ -236,7 +236,7 @@ test.describe.serial("transaction edit and delete — allowlisted production tes
     await participant.selectOption({ index: 1 });
     await page.locator("#participantSplits .participant-share").first().fill("30.00");
     await page.locator("#paymentMethod").selectOption("unpaid");
-    await page.locator("#form button[type=submit]").click();
+    await page.locator("#form .actions button:last-child").click();
     await expect(page.locator("#dlg")).not.toBeVisible();
 
     await page.reload();
@@ -247,7 +247,7 @@ test.describe.serial("transaction edit and delete — allowlisted production tes
     await page.locator("#amt").fill("60.00");
     await page.locator("#yourShare").fill("25.00");
     await page.locator("#participantSplits .participant-share").first().fill("35.00");
-    await page.locator("#form button[type=submit]").click();
+    await page.locator("#form .actions button:last-child").click();
 
     const updatedRow = page.locator("#list .item").filter({ hasText: marker });
     await expect(updatedRow).toContainText("₹60.00");
@@ -274,7 +274,7 @@ test.describe.serial("transaction edit and delete — allowlisted production tes
     await expect(payablePerson.locator("option").nth(1)).toBeAttached({ timeout: 20000 });
     await payablePerson.selectOption({ index: 1 });
     await page.locator("#payableAmount").fill("75.00");
-    await page.locator("#form button[type=submit]").click();
+    await page.locator("#form .actions button:last-child").click();
     await expect(page.locator("#dlg")).not.toBeVisible();
 
     await page.reload();
@@ -294,7 +294,7 @@ test.describe.serial("transaction edit and delete — allowlisted production tes
     await page.locator("#amt").fill("12.75");
     await page.locator("#typ").selectOption("Personal");
     await page.locator("#paymentMethod").selectOption("cash");
-    await page.locator("#form button[type=submit]").click();
+    await page.locator("#form .actions button:last-child").click();
     await expect(page.locator("#dlg")).not.toBeVisible();
 
     await page.reload();

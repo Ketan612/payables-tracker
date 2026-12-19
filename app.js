@@ -2638,14 +2638,26 @@ function edit(x) {
     row.transactionKind === "payable" && row.relatedTransactionId === x.id
   ) : [];
   const linkedPayable = linkedPayables.length > 0;
+  const creditCardOption = methodSelect.querySelector('option[value="credit_card"]');
+  if (creditCardOption) {
+    creditCardOption.disabled = isEditing && !linkedPayable && paymentMethod !== "credit_card";
+  }
   const hasSettlementHistory = isEditing && (
-    linkedPayables.some(child => ["Partially Paid", "Paid", "Settled"].includes(child.st)) ||
+    linkedPayables.some(child =>
+      ["partially paid", "paid", "settled"].includes(String(child.st || "").toLowerCase())
+    ) ||
     transactionSettlements.some(item =>
       item.transaction_id === x.id ||
       ownSplits.some(split => split.id === item.split_id) ||
-      rows.some(child => child.relatedTransactionId === x.id && child.id === item.payable_transaction_id)
+      linkedPayables.some(child =>
+        child.id === item.payable_transaction_id || child.id === item.transaction_id
+      )
     ) ||
-    settlements.some(item => item.transaction_id === x.id || ownSplits.some(split => split.id === item.split_id))
+    settlements.some(item =>
+      item.transaction_id === x.id ||
+      linkedPayables.some(child => child.id === item.transaction_id) ||
+      ownSplits.some(split => split.id === item.split_id)
+    )
   );
 
   const sourceLocked = linkedPayable || hasSettlementHistory;
