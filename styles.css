@@ -1844,3 +1844,38 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   #form .actions { margin-right: -13px; margin-left: -13px; padding-right: 13px; padding-left: 13px; }
   #form .participant-row { grid-template-columns: minmax(0, 1fr) minmax(80px, .8fr) 32px; gap: 5px; }
 }
+
+
+/* Transaction detail actions: keep edit/delete fully visible on phones. */
+#balanceDetailDlg .balance-detail-header {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+#balanceDetailDlg .balance-detail-header h2 {
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#balanceDetailDlg #balanceDetailHeaderActions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+  min-width: 0;
+  gap: 9px;
+}
+#balanceDetailDlg #balanceDetailHeaderActions button {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding-inline: 10px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 359px) {
+  #balanceDetailDlg #balanceDetailHeaderActions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
