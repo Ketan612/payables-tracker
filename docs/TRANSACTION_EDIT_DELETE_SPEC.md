@@ -48,12 +48,13 @@ Applied to Supabase production main (project magxbczgrxeypryjborr):
 - 20261219111510_harden_transaction_edit_delete_split_safety
 - 20261219111934_harden_linked_payable_settlement_checks
 - 20261219112701_lock_transaction_aggregate_dependencies
+- 20261219113152_restrict_cash_movement_trigger_rpc
 
 Functions:
 - public.edit_transaction_aggregate(...)
 - public.delete_transaction_aggregate(uuid)
 
-Both are SECURITY DEFINER RPCs with a fixed search path, explicit auth.uid() ownership checks, row locks on the master/child/split/Cash Book dependencies, and EXECUTE granted to authenticated while PUBLIC/anon execution is revoked.
+Both are SECURITY DEFINER RPCs with a fixed search path, explicit auth.uid() ownership checks, row locks on the master/child/split/Cash Book dependencies, and EXECUTE granted to authenticated while PUBLIC/anon execution is revoked. The Cash Book sync trigger function is trigger-only and its direct RPC EXECUTE privilege is revoked from PUBLIC, anon and authenticated.
 
 ## Verification completed
 
@@ -66,6 +67,7 @@ Rollback-only SQL tests were executed inside explicit BEGIN ... ROLLBACK transac
 - A partially paid linked payable allows metadata-only edits but blocks amount changes and deletion.
 - A different auth identity cannot edit the allowlisted user's transaction.
 - Blocked operations leave the settlement and transaction data unchanged.
+- The Cash Book sync trigger still runs during an expense edit after direct RPC EXECUTE is revoked; authenticated cannot invoke the trigger function directly.
 
 No fixture transaction, settlement, person or cash movement from those SQL tests was committed; the test transactions were rolled back.
 

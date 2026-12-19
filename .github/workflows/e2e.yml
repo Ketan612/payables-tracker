@@ -29,9 +29,9 @@ jobs:
 
 
   transaction-edit-delete-production-e2e:
-    # This is the only feature-branch-triggered production write suite.
-    # The branch is dedicated to PR #89 and uses marker-scoped cleanup.
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feature/transaction-edit-delete' }}
+    # This is the only production write suite for PR #89; it accepts either
+    # a PR update or a push to the dedicated feature branch.
+    if: ${{ (github.event_name == 'pull_request' && github.event.pull_request.number == 89) || (github.event_name == 'push' && github.ref == 'refs/heads/feature/transaction-edit-delete') }}
     needs: safe-regressions
     runs-on: ubuntu-24.04
     timeout-minutes: 25
