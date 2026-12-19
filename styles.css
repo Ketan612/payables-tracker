@@ -1654,3 +1654,193 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 }
 .create-payable-toggle span { display: block; }
 .create-payable-toggle input:disabled { opacity: .55; cursor: not-allowed; }
+
+
+/* Transaction form: consistent field sizing, hierarchy and touch-friendly actions. */
+#dlg {
+  box-sizing: border-box;
+  width: min(94vw, 640px);
+  max-width: 640px;
+  max-height: min(90dvh, 900px);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #e0e9e3;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 24px 80px rgba(15, 35, 24, .24);
+}
+#dlg::backdrop { background: rgba(13, 30, 21, .58); backdrop-filter: blur(3px); }
+#form {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-height: min(90dvh, 900px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 25px 26px 22px;
+  scrollbar-gutter: stable;
+}
+#form, #form * { box-sizing: border-box; min-width: 0; }
+#form h2 {
+  margin: 0 0 18px;
+  color: #18382a;
+  font-size: 23px;
+  line-height: 1.25;
+  letter-spacing: -.55px;
+}
+#form h3 {
+  margin: 0 0 12px;
+  color: #244c38;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -.1px;
+}
+#form > label { display: block; margin: 13px 0; color: #52665a; font-size: 12px; font-weight: 700; }
+#form label input:not([type="checkbox"]),
+#form label select,
+#form label textarea {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-height: 46px;
+  margin-top: 7px;
+  padding: 11px 13px;
+  border: 1px solid #dce7df;
+  border-radius: 11px;
+  background: #fbfdfb;
+  color: #20382c;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.35;
+}
+#form label input:focus,
+#form label select:focus,
+#form label textarea:focus {
+  outline: 3px solid #e0f0e5;
+  border-color: #78a98a;
+  background: #fff;
+}
+#form > .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 4px 0; }
+#form > .grid > label { min-width: 0; margin: 9px 0; }
+#sharedFields, #paymentFields {
+  margin: 18px 0;
+  padding: 17px;
+  border: 1px solid #e5ece7;
+  border-radius: 15px;
+  background: #fbfdfb;
+}
+#sharedFields > label, #paymentFields > label,
+#payableFields > label, #paymentAccountField > label, #paymentCardField > label,
+#payablePersonField > label, #payableAccountField > label, #payableCardField > label {
+  display: block;
+  margin: 11px 0;
+}
+#payableFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 13px;
+  margin: 13px 0 2px;
+  padding: 15px;
+  border: 1px solid #dce9e0;
+  border-radius: 13px;
+  background: #f2f8f4;
+}
+#payableFields[hidden], #sharedFields[hidden], #paymentFields[hidden] { display: none !important; }
+#payableFields > label:first-child,
+#payableFields > div,
+#payableFields > label:last-child { grid-column: 1 / -1; }
+#form .divider { height: 1px; margin: 17px 0; background: #e7eee9; }
+#form .create-payable-toggle {
+  width: 100%;
+  min-height: 48px;
+  margin: 13px 0 3px;
+  padding: 12px 14px;
+  border-color: #dce9e0;
+  background: #f0f7f2;
+  color: #315641;
+  font-size: 13px;
+}
+#form .create-payable-toggle span { flex: 1; min-width: 0; }
+#form .participant-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(110px, .8fr) 36px;
+  gap: 9px;
+  align-items: end;
+  margin: 8px 0;
+}
+#form .participant-row label { min-width: 0; }
+#form #addSplitPerson, #form #manageCategories {
+  min-height: 40px;
+  border: 1px solid #dce8df;
+  border-radius: 10px;
+  background: #f0f6f2;
+  color: #315b42;
+  font-size: 12px;
+  font-weight: 750;
+}
+#form .transaction-edit-hint { margin: 0 0 16px; }
+#form .actions {
+  position: sticky;
+  z-index: 3;
+  bottom: -22px;
+  display: grid;
+  grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
+  gap: 11px;
+  margin: 22px -26px -22px;
+  padding: 15px 26px calc(15px + env(safe-area-inset-bottom));
+  border-top: 1px solid #e8eee9;
+  background: rgba(255,255,255,.97);
+  backdrop-filter: blur(12px);
+}
+#form .actions button {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  margin: 0;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 800;
+}
+#form .actions .secondary { border: 1px solid #dfe8e2; background: #f3f6f4; color: #496052; }
+#form button:disabled { opacity: .6; cursor: wait; }
+
+@media (max-width: 600px) {
+  #dlg {
+    width: calc(100vw - 20px);
+    max-width: none;
+    max-height: 90dvh;
+    max-height: 90svh;
+    margin: auto;
+    border-radius: 18px;
+  }
+  #form {
+    max-height: 90dvh;
+    max-height: 90svh;
+    padding: 20px 16px 18px;
+  }
+  #form h2 { margin-bottom: 15px; font-size: 20px; }
+  #form > .grid { grid-template-columns: minmax(0, 1fr); gap: 0; margin: 0; }
+  #form > .grid > label { margin: 7px 0; }
+  #form > label { margin: 9px 0 12px; }
+  #sharedFields, #paymentFields { margin: 15px 0; padding: 14px 12px; border-radius: 13px; }
+  #payableFields { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 12px; }
+  #payableFields > * { grid-column: 1 / -1; }
+  #form label input:not([type="checkbox"]),
+  #form label select,
+  #form label textarea { min-height: 48px; font-size: 16px; }
+  #form .create-payable-toggle { min-height: 52px; padding: 12px; font-size: 13px; }
+  #form .participant-row { grid-template-columns: minmax(0, 1fr) minmax(92px, .8fr) 34px; gap: 7px; }
+  #form .participant-row .remove-split { width: 34px; min-width: 34px; height: 38px; margin: 0 0 9px; }
+  #form .actions {
+    bottom: -18px;
+    margin: 18px -16px -18px;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    gap: 9px;
+  }
+  #form .actions button { min-height: 48px; padding: 10px 9px; font-size: 13px; }
+}
+@media (max-width: 360px) {
+  #form { padding-right: 13px; padding-left: 13px; }
+  #form .actions { margin-right: -13px; margin-left: -13px; padding-right: 13px; padding-left: 13px; }
+  #form .participant-row { grid-template-columns: minmax(0, 1fr) minmax(80px, .8fr) 32px; gap: 5px; }
+}
