@@ -436,8 +436,8 @@ function updatePaymentFields() {
 
   const payableType = $("#payableType").value;
 
-  // Only Bank requires a specific payment account.
-  $("#paymentAccountField").hidden = method !== "bank";
+  // Bank and wallet payments are tied to their selected funding account.
+  $("#paymentAccountField").hidden = !["bank", "wallet"].includes(method);
 
   // Only Credit Card requires card selection.
   $("#paymentCardField").hidden =
@@ -918,18 +918,7 @@ function render() {
         <div class="right">
           <strong>${fmt(x.amt)}</strong><br>
 
-          ${(
-            linkedExpenseIds.has(x.id) ||
-            transactionSplits.some(split => split.transaction_id === x.id)
-          )
-            ? `<button class="edit" data-details="${safe(x.id)}">Details</button>`
-            : ""}
-
-            ${x.typ !== "Shared" &&
-            !linkedExpenseIds.has(x.id) &&
-            !transactionSplits.some(split => split.transaction_id === x.id)
-              ? `<button class="edit" data-edit="${safe(x.id)}">Edit</button>`
-              : ""}
+          <button class="edit" data-details="${safe(x.id)}">Details</button>
 
             ${pending(x) && x.transactionKind === "payable"
             ? `<button
@@ -1078,6 +1067,8 @@ let balanceDetailView = null;
 let activeDetailsTransactionId = null;
 let activeDetailsReturnCardId = null;
 let activeDetailsHideBackButton = false;
+let transactionMutationInProgress = false;
+let pendingDeleteTransactionId = null;
 
 function getReceivableOutstanding(split) {
   return Math.max(
@@ -2017,15 +2008,31 @@ const allSharesHtml = participantSplits.length
 
   $("#balanceDetailTitle").textContent = transaction.desc;
 
+  const canManageTransaction =
+    ["expense", "shared_expense"].includes(transaction.transactionKind) &&
+    !transaction.relatedTransactionId;
+
   $("#balanceDetailHeaderActions").innerHTML = `
-    <button
-      type="button"
-      class="secondary"
-      id="showTransactionInfo"
-    >
-      Transaction Details
-    </button>
+    <div class="transaction-header-actions">
+      ${canManageTransaction ? `
+        <button type="button" class="transaction-action transaction-action-edit" id="editActiveTransaction">Edit transaction</button>
+        <button type="button" class="transaction-action transaction-action-delete" id="deleteActiveTransaction">Delete</button>
+      ` : ""}
+      <button type="button" class="secondary transaction-action-info" id="showTransactionInfo">Transaction details</button>
+    </div>
   `;
+
+  $("#editActiveTransaction")?.addEventListener("click", event => {
+    event.preventDefault();
+    event.stopPropagation();
+    edit(transaction);
+  });
+  $("#deleteActiveTransaction")?.addEventListener("click", event => {
+    event.preventDefault();
+    event.stopPropagation();
+    openDeleteTransactionDialog(transaction);
+  });
+
   const transactionInfoButton = $("#showTransactionInfo");
   if (transactionInfoButton) {
     transactionInfoButton.addEventListener("click", event => {
@@ -2077,6 +2084,83 @@ $("#balanceDetailTransactions").innerHTML = `
     $("#balanceDetailDlg").showModal();
   }
 }
+
+function openDeleteTransactionDialog(transaction) {
+  if (!transaction || transaction.transactionKind === "payable") return;
+  pendingDeleteTransactionId = transaction.id;
+  $("#deleteTransactionSummary").textContent =
+    `${transaction.desc} · ${transaction.transactionDate || "Date not recorded"} · ${fmt(transaction.amt)}`;
+  $("#deleteTransactionFeedback").textContent = "";
+  $("#deleteTransactionFeedback").className = "delete-feedback";
+  $("#confirmDeleteTransaction").disabled = false;
+  $("#confirmDeleteTransaction").textContent = "Delete transaction";
+  $("#deleteTransactionDlg").showModal();
+}
+
+$("#cancelDeleteTransaction").addEventListener("click", () => {
+  if (transactionMutationInProgress) return;
+  pendingDeleteTransactionId = null;
+  $("#deleteTransactionDlg").close();
+});
+
+$("#confirmDeleteTransaction").addEventListener("click", async () => {
+  const transactionId = pendingDeleteTransactionId;
+  if (!transactionId || transactionMutationInProgress) return;
+  if (!currentUserId) {
+    $("#deleteTransactionFeedback").textContent = "Please sign in again before deleting this transaction.";
+    $("#deleteTransactionFeedback").className = "delete-feedback error";
+    return;
+  }
+
+  const button = $("#confirmDeleteTransaction");
+  transactionMutationInProgress = true;
+  button.disabled = true;
+  button.textContent = "Deleting...";
+  $("#cancelDeleteTransaction").disabled = true;
+  $("#deleteTransactionFeedback").textContent = "";
+
+  try {
+    const { data, error } = await supabaseClient.rpc("delete_transaction_aggregate", {
+      p_transaction_id: transactionId
+    });
+    if (error) {
+      $("#deleteTransactionFeedback").textContent = "This transaction can't be deleted safely: " + error.message;
+      $("#deleteTransactionFeedback").className = "delete-feedback error";
+      return;
+    }
+    if (!data?.deleted) {
+      $("#deleteTransactionFeedback").textContent = "The database did not confirm deletion. Refresh the page before retrying.";
+      $("#deleteTransactionFeedback").className = "delete-feedback error";
+      return;
+    }
+
+    $("#deleteTransactionDlg").close();
+    $("#balanceDetailDlg").close();
+    pendingDeleteTransactionId = null;
+    activeDetailsTransactionId = null;
+    await Promise.all([loadTransactions(), loadTransactionSplits(), loadTransactionSettlements()]);
+    render();
+
+    try {
+      localStorage.setItem("payables:transaction-change", JSON.stringify({
+        id: transactionId, action: "deleted", at: Date.now()
+      }));
+    } catch (storageError) {
+      console.warn("Could not notify the Cash Book tab about the transaction deletion:", storageError);
+    }
+    alert("Transaction deleted successfully.");
+  } catch (error) {
+    console.error("Unexpected transaction deletion error:", error);
+    $("#deleteTransactionFeedback").textContent =
+      "Unable to delete transaction. " + (error?.message || "Please try again.");
+    $("#deleteTransactionFeedback").className = "delete-feedback error";
+  } finally {
+    transactionMutationInProgress = false;
+    button.disabled = false;
+    button.textContent = "Delete transaction";
+    $("#cancelDeleteTransaction").disabled = false;
+  }
+});
 
 // Open individual transaction when clicked.
 $("#balanceDetailTransactions").addEventListener("click", event => {
@@ -2466,57 +2550,125 @@ $("#bankBalance").onclick = () => {
   );
 };
 function edit(x) {
-  $("#ft").textContent = x ? "Edit payable" : "Add payable";
+  if (x?.transactionKind === "payable") {
+    alert("Payable transactions must be managed through their settlement records.");
+    return;
+  }
+
+  const isEditing = !!x;
+  const isShared = x?.typ === "Shared";
+  const ownSplits = isShared ? transactionSplits.filter(split => split.transaction_id === x.id) : [];
+
+  $("#ft").textContent = isEditing ? "Edit transaction" : "Add transaction";
   $("#id").value = x?.id || "";
 
   for (let [el, k] of [
-    ["desc", "desc"],
-    ["amt", "amt"],
-    ["typ", "typ"],
-    ["cat", "cat"],
-    ["due", "due"],
-    ["st", "st"],
-    ["note", "note"]
+    ["desc", "desc"], ["amt", "amt"], ["typ", "typ"],
+    ["cat", "cat"], ["due", "due"], ["st", "st"], ["note", "note"]
   ]) {
-    $("#" + el).value = x?.[k] ?? ({
-      typ: "Personal",
-      cat: "Other",
-      st: "Pending"
-    }[k] || "");
+    $("#" + el).value = x?.[k] ?? ({ typ: "Personal", cat: "Other", st: "Pending" }[k] || "");
   }
+  $("#transactionDate").value = x?.transactionDate || (isEditing ? "" : todayDate());
 
-  $("#transactionDate").value =
-    x?.transactionDate || (x ? "" : todayDate());
-
-  // Reset payment form state. Existing payment details are not editable here.
-  $("#paymentMethod").value = "unpaid";
-  $("#paymentAccount").value = "";
-  $("#paymentCard").value = "";
+  const paymentMethod = x?.paymentMethod || "unpaid";
+  const methodSelect = $("#paymentMethod");
+  if (!isEditing) {
+    methodSelect.querySelectorAll("option[data-edit-only='true']").forEach(option => option.remove());
+  }
+  if (paymentMethod && ![...methodSelect.options].some(option => option.value === paymentMethod)) {
+    const option = document.createElement("option");
+    option.value = paymentMethod;
+    option.dataset.editOnly = "true";
+    option.textContent = ({ friend_card: "Friend's card", other: "Other" })[paymentMethod] || paymentMethod;
+    methodSelect.appendChild(option);
+  }
+  methodSelect.value = paymentMethod;
 
   $("#createPayable").checked = false;
   $("#createPayable").disabled = false;
-
+  $("#createPayable").dataset.autoChecked = "";
   $("#payableType").value = "";
   $("#payablePerson").value = "";
   $("#payableAccount").value = "";
   $("#payableCard").value = "";
-
   $("#payableAmount").value = "";
   $("#payableAmount").dataset.manuallyEdited = "";
-
   $("#payableDueDate").value = "";
   $("#payableNotes").value = "";
 
-  // Payment details are only available when creating a new transaction.
-  $("#paymentFields").hidden = !!x;
+  $("#paymentFields").hidden = false;
+  $("#sharedFields").hidden = !isShared;
+  $("#sharedPayer").disabled = isEditing;
+  $("#typ").disabled = isEditing;
+  $("#st").disabled = isEditing;
+  $("#sharedPayer").value = x?.payerType === "person" ? "participant" : "user";
+  updateSharedPayerField();
 
-  // Preserve the existing shared expense section behavior.
-  $("#sharedFields").hidden = x?.typ !== "Shared";
-  $("#sharedPayer").value = "user";
-updateSharedPayerField();
+  $("#participantSplits").innerHTML = "";
+  $("#yourShare").value = "";
+  if (isShared) {
+    const currentUserSplit = ownSplits.find(split => split.is_current_user);
+    $("#yourShare").value = currentUserSplit ? Number(currentUserSplit.share_amount).toFixed(2) : "";
+    ownSplits.filter(split => !split.is_current_user).forEach(split => {
+      addSplitPerson();
+      const row = $("#participantSplits").lastElementChild;
+      const select = row.querySelector(".participant-person");
+      const shareInput = row.querySelector(".participant-share");
+      select.value = split.person_id || "";
+      select.dataset.originalLabel = split.participant_label || "";
+      select.addEventListener("change", () => delete select.dataset.originalLabel);
+      shareInput.value = Number(split.share_amount || 0).toFixed(2);
+    });
+    if (x?.payerType === "person" && $("#sharedPayerPerson")) {
+      $("#sharedPayerPerson").value = x.counterpartyPersonId || "";
+      $("#sharedPayerPerson").disabled = true;
+    }
+    updateSplitTotal();
+  }
 
   populatePaymentDropdowns();
+  $("#paymentAccount").value = x?.paymentAccountId || "";
+  $("#paymentCard").value = x?.paymentCardId || "";
   updatePaymentFields();
+
+  $("#createPayable").closest("label").hidden = isEditing;
+  $("#payableFields").hidden = true;
+
+  const linkedPayables = isEditing ? rows.filter(row =>
+    row.transactionKind === "payable" && row.relatedTransactionId === x.id
+  ) : [];
+  const linkedPayable = linkedPayables.length > 0;
+  const hasSettlementHistory = isEditing && (
+    linkedPayables.some(child => ["Partially Paid", "Paid", "Settled"].includes(child.st)) ||
+    transactionSettlements.some(item =>
+      item.transaction_id === x.id ||
+      ownSplits.some(split => split.id === item.split_id) ||
+      rows.some(child => child.relatedTransactionId === x.id && child.id === item.payable_transaction_id)
+    ) ||
+    settlements.some(item => item.transaction_id === x.id || ownSplits.some(split => split.id === item.split_id))
+  );
+
+  const sourceLocked = linkedPayable || hasSettlementHistory;
+  methodSelect.disabled = sourceLocked;
+  $("#paymentAccount").disabled = sourceLocked;
+  $("#paymentCard").disabled = sourceLocked;
+  $("#sharedPayerPerson").disabled = isEditing;
+
+  $("#amt").disabled = hasSettlementHistory;
+  $("#yourShare").disabled = hasSettlementHistory;
+  $("#participantSplits").querySelectorAll("select, input").forEach(field => field.disabled = hasSettlementHistory);
+  $("#participantSplits").querySelectorAll(".remove-split").forEach(button => button.hidden = hasSettlementHistory);
+  $("#addSplitPerson").hidden = hasSettlementHistory;
+
+  const hint = $("#transactionEditHint");
+  if (hint) {
+    hint.hidden = !isEditing;
+    hint.textContent = hasSettlementHistory
+      ? "Settlement history exists. Description, date, category and notes can be edited; amount, participant shares and payment source are locked to protect the payment history."
+      : linkedPayable
+        ? "A linked payable exists. The payable relationship is preserved; payment source is locked. Amount and participant shares can be changed while the payable remains unpaid."
+        : "Update the transaction details and, for shared expenses, keep participant shares equal to the total amount.";
+  }
 
   $("#dlg").showModal();
 }
@@ -2784,89 +2936,131 @@ $("#form").onsubmit = async e => {
     return;
   }
 
-  // Existing shared transaction editing is not supported.
-  if (id && type === "Shared") {
-    alert("Editing an existing Shared transaction is not supported yet.");
-    return;
-  }
-
-  const statusMap = {
-    "Pending": "pending",
-    "Partially Paid": "partially_paid",
-    "Paid": "paid",
-    "Received": "received",
-    "Settled": "settled",
-    "Cancelled": "cancelled"
-  };
-
-  // Existing transaction: update basic fields only.
-  // Settlement-controlled transactions cannot have their amount or status
-  // changed through the regular edit form.
+  // Existing master transaction: update through the atomic database RPC.
   if (id) {
     const existingTransaction = rows.find(x => x.id === id);
-
     if (!existingTransaction) {
       alert("Transaction could not be found. Please refresh and try again.");
       return;
     }
-
-    const hasObligations =
-      existingTransaction.transactionKind === "payable" ||
-      rows.some(x =>
-        x.transactionKind === "payable" &&
-        x.relatedTransactionId === id
-      ) ||
-      transactionSplits.some(split => split.transaction_id === id);
-
     if (existingTransaction.transactionKind === "payable") {
       alert("Payable transactions must be updated through their settlement records.");
       return;
     }
+    if (transactionMutationInProgress) return;
 
-    const payload = {
-      title: $("#desc").value.trim(),
-      transaction_date: transactionDate,
-      due_date: $("#due").value || null,
-      category: $("#cat").value,
-      notes: $("#note").value || null
-    };
+    const paymentAccountId = paymentMethod === "cash"
+      ? getPhysicalCashAccountId()
+      : ["bank", "wallet"].includes(paymentMethod)
+        ? $("#paymentAccount").value || null
+        : null;
+    const paymentCardId = paymentMethod === "credit_card" ? $("#paymentCard").value || null : null;
 
-    // Only transactions without obligations can have their amount/status
-    // changed through this form.
-    if (!hasObligations) {
-      const status = statusMap[$("#st").value];
-
-      if (!status) {
-        alert("Invalid transaction status.");
-        return;
-      }
-
-      payload.amount = amount;
-      payload.status = status;
+    if (["bank", "wallet"].includes(paymentMethod) && !paymentAccountId) {
+      alert("Select the account used for this payment.");
+      return;
     }
-
-    const { error } = await supabaseClient
-      .from("transactions")
-      .update(payload)
-      .eq("id", id)
-      .eq("user_id", currentUserId);
-
-    if (error) {
-      console.error("Transaction update failed:", error);
-      alert("Could not update transaction: " + error.message);
+    if (paymentMethod === "cash" && !paymentAccountId) {
+      alert("Physical Cash account is unavailable. Refresh the page and try again.");
+      return;
+    }
+    if (paymentMethod === "credit_card" && !paymentCardId) {
+      alert("Select the credit card used for this purchase.");
       return;
     }
 
-    $("#dlg").close();
-    await loadTransactions();
-    render();
+    let splits = null;
+    if (type === "Shared") {
+      if (!validateSharedSplit()) return;
+      splits = [{
+        person_id: null,
+        participant_label: "You",
+        share_amount: Number($("#yourShare").value),
+        is_current_user: true
+      }];
+      document.querySelectorAll(".participant-row").forEach(row => {
+        const select = row.querySelector(".participant-person");
+        const person = people.find(item => item.id === select.value);
+        splits.push({
+          person_id: select.value,
+          participant_label: select.dataset.originalLabel || person?.name || "Participant",
+          share_amount: Number(row.querySelector(".participant-share").value),
+          is_current_user: false
+        });
+      });
+    }
+
+    const detailWasOpen = $("#balanceDetailDlg").open;
+    const detailOptions = {
+      returnToCardId: activeDetailsReturnCardId,
+      hideBackButton: activeDetailsHideBackButton
+    };
+    const submitButton = $("#form").querySelector('[type="submit"]');
+    const originalButtonText = submitButton?.textContent || "Save";
+    transactionMutationInProgress = true;
+    if (submitButton) {
+      submitButton.disabled = true;
+      submitButton.textContent = "Saving...";
+    }
+
+    try {
+      const { data, error } = await supabaseClient.rpc("edit_transaction_aggregate", {
+        p_transaction_id: id,
+        p_title: $("#desc").value.trim(),
+        p_amount: amount,
+        p_transaction_date: transactionDate,
+        p_due_date: $("#due").value || null,
+        p_category: $("#cat").value,
+        p_notes: $("#note").value || null,
+        p_payment_method: paymentMethod,
+        p_payment_account_id: paymentAccountId,
+        p_payment_card_id: paymentCardId,
+        p_splits: splits
+      });
+
+      if (error) {
+        console.error("Transaction update failed:", error);
+        alert("Could not update transaction: " + error.message);
+        return;
+      }
+      if (!data?.transaction_id) {
+        alert("The database did not confirm the transaction update. Please refresh before retrying.");
+        return;
+      }
+
+      $("#dlg").close();
+      if (detailWasOpen) $("#balanceDetailDlg").close();
+      await Promise.all([loadTransactions(), loadTransactionSplits(), loadTransactionSettlements()]);
+      render();
+
+      try {
+        localStorage.setItem("payables:transaction-change", JSON.stringify({ id, action: "updated", at: Date.now() }));
+      } catch (storageError) {
+        console.warn("Could not notify the Cash Book tab about the transaction update:", storageError);
+      }
+
+      if (detailWasOpen) {
+        const updatedTransaction = rows.find(row => row.id === id);
+        if (updatedTransaction) showTransactionDetails(updatedTransaction, detailOptions);
+      }
+      alert("Transaction updated successfully.");
+    } catch (error) {
+      console.error("Unexpected transaction update error:", error);
+      alert("Unable to update transaction. Please try again.");
+    } finally {
+      transactionMutationInProgress = false;
+      if (submitButton) {
+        submitButton.disabled = false;
+        submitButton.textContent = originalButtonText;
+      }
+    }
     return;
   }
 
   // Validate payment source.
-  if (!someoneElsePays && paymentMethod === "bank") {
+  if (!someoneElsePays && ["bank", "wallet"].includes(paymentMethod)) {
     if (!$("#paymentAccount").value) {
-      alert("Select the bank account used for this payment.");
+      alert("Select the account used for this payment.");
       return;
     }
   }
@@ -2940,7 +3134,7 @@ $("#form").onsubmit = async e => {
       : null;
 
   const paymentAccountId =
-    paymentMethod === "bank"
+    ["bank", "wallet"].includes(paymentMethod)
       ? $("#paymentAccount").value
       : paymentMethod === "cash"
         ? getPhysicalCashAccountId()
@@ -3059,7 +3253,8 @@ $("#form").onsubmit = async e => {
     }
 
     $("#dlg").close();
-    await loadTransactions();
+    await Promise.all([loadTransactions(), loadTransactionSplits(), loadTransactionSettlements()]);
+    render();
 
   } catch (error) {
     console.error("Unexpected transaction save error:", error);
