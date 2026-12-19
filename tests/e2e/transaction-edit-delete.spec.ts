@@ -348,6 +348,8 @@ test.describe.serial("transaction edit and delete — allowlisted production tes
     await cashbookPage.locator("#accountSelect").selectOption(cashAccountId);
     await expect(cashbookPage.locator("#transactions")).toContainText(marker, { timeout: 30000 });
 
+    // Cash-paid expenses are marked Paid, so include all statuses before opening it.
+    await page.locator("#statusF").selectOption("all");
     await openTransactionDetails(page, marker);
     await page.locator("#deleteActiveTransaction").click();
     await page.locator("#confirmDeleteTransaction").click();
