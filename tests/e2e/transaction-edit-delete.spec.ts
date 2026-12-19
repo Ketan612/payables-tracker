@@ -210,7 +210,7 @@ test.describe.serial("transaction edit and delete — allowlisted production tes
         expect(box.x + box.width).toBeLessThanOrEqual(dialogBox!.x + dialogBox!.width + 1);
       }
       const cancelBox = await page.locator("#cancel").boundingBox();
-      const saveBox = await page.locator("#form .actions button[type=submit]").boundingBox();
+      const saveBox = await page.locator("#form .actions button:last-child").boundingBox();
       expect(cancelBox).not.toBeNull();
       expect(saveBox).not.toBeNull();
       expect(cancelBox!.x + cancelBox!.width).toBeLessThanOrEqual(saveBox!.x + 1);
