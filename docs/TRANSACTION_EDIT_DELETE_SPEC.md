@@ -71,7 +71,7 @@ No fixture transaction, settlement, person or cash movement from those SQL tests
 
 ## Remaining verification
 
-The Playwright suite tests/e2e/transaction-edit-delete.spec.ts is added for the PR preview and the allowlisted production test identity. It covers:
+The Playwright suite tests/e2e/transaction-edit-delete.spec.ts is added for PR #89. It serves the exact PR branch source from a local static server and connects only to the allowlisted production test identity. It covers:
 1. Normal expense edit/delete and mobile action/dialog bounds.
 2. Shared split edit/delete.
 3. Unpaid linked payable aggregate delete.

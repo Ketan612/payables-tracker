@@ -11,7 +11,7 @@ Two narrowly allowlisted write-test paths exist for PR #89 and the existing prod
 
 ### Transaction edit/delete E2E
 
-tests/e2e/transaction-edit-delete.spec.ts runs only for PR #89 against its Vercel preview. The browser uses the allowlisted test identity and the production Supabase main project. It creates uniquely marked temporary fixtures for:
+tests/e2e/transaction-edit-delete.spec.ts runs only for PR #89 against a local static server serving the exact PR branch source. The browser uses the allowlisted test identity and the production Supabase main project. It creates uniquely marked temporary fixtures for:
 - A normal unpaid expense (edited and deleted).
 - A shared expense with participant splits (split amounts edited, then deleted).
 - An expense with one unpaid linked payable (aggregate deleted).
@@ -43,7 +43,7 @@ Pull requests and pushes run the isolated parser, capture, SMS review, particula
 
     node --test tests/sms-parser.test.mjs tests/sms-ai-extraction.test.mjs tests/sms-event-traceability.test.mjs tests/sms-review-reconciliation.test.mjs tests/smart-particulars-flow.test.mjs tests/daily-particulars-immediate-save.test.mjs tests/cashbook-realtime.test.mjs
 
-The transaction edit/delete Playwright suite is restricted to PR #89 and runs against its Vercel preview while writing only temporary, marker-scoped records under the allowlisted test identity.
+The transaction edit/delete Playwright suite is restricted to PR #89 and runs against the PR branch source served locally while writing only temporary, marker-scoped records under the allowlisted test identity.
 
 ## Migration history
 

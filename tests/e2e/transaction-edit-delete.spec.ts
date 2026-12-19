@@ -54,7 +54,7 @@ async function openTransactionDetails(page: Page, title: string) {
 test.describe.serial("transaction edit and delete — allowlisted production test identity", () => {
   test.beforeEach(async ({ page }) => {
     test.setTimeout(120000);
-    expect(baseUrl, "BASE_URL must point to the PR preview deployment").not.toBe("");
+    expect(baseUrl).toBe("http://127.0.0.1:4173");
     expect(supabaseUrl).toBe(expectedProjectUrl);
     expect(email).toBe(expectedEmail);
     expect(password).not.toBe("");
