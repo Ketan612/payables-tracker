@@ -184,13 +184,7 @@ test.describe.serial("transaction edit and delete — allowlisted production tes
       return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
     }));
     await page.locator("#paymentMethod").selectOption("unpaid");
-    await page.locator("#form .actions button:last-child").click();
-    await expect(page.locator("#dlg")).not.toBeVisible();
-
-    await page.reload();
-    await expect(page.locator("html")).toHaveAttribute("data-dashboard-ready", "true", { timeout: 45000 });
-    await openTransactionDetails(page, marker);
-
+    await expect(page.locator(".create-payable-toggle")).toBeVisible();
     const typeBox = await page.locator("#typ").boundingBox();
     const categoryBox = await page.locator("#cat").boundingBox();
     const checkboxBox = await page.locator("#createPayable").boundingBox();
@@ -201,6 +195,13 @@ test.describe.serial("transaction edit and delete — allowlisted production tes
     expect(checkboxTextBox).not.toBeNull();
     expect(Math.abs(typeBox!.y - categoryBox!.y)).toBeLessThan(10);
     expect(checkboxTextBox!.x).toBeGreaterThan(checkboxBox!.x + checkboxBox!.width);
+
+    await page.locator("#form .actions button:last-child").click();
+    await expect(page.locator("#dlg")).not.toBeVisible();
+
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("data-dashboard-ready", "true", { timeout: 45000 });
+    await openTransactionDetails(page, marker);
 
     const editBox = await page.locator("#editActiveTransaction").boundingBox();
     const deleteBox = await page.locator("#deleteActiveTransaction").boundingBox();
