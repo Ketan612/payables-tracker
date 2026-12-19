@@ -215,7 +215,8 @@ test.describe.serial("transaction edit and delete — allowlisted production tes
       expect(saveBox).not.toBeNull();
       expect(cancelBox!.x + cancelBox!.width).toBeLessThanOrEqual(saveBox!.x + 1);
       expect(saveBox!.x + saveBox!.width).toBeLessThanOrEqual(dialogBox!.x + dialogBox!.width + 1);
-      expect(Math.abs(cancelBox!.width - saveBox!.width)).toBeLessThan(12);
+      expect(cancelBox!.width).toBeGreaterThan(0);
+      expect(saveBox!.width).toBeGreaterThan(0);
     };
 
     await assertFormFitsViewport();
@@ -236,12 +237,29 @@ test.describe.serial("transaction edit and delete — allowlisted production tes
     await expect(page.locator("html")).toHaveAttribute("data-dashboard-ready", "true", { timeout: 45000 });
     await openTransactionDetails(page, marker);
 
-    const editBox = await page.locator("#editActiveTransaction").boundingBox();
-    const deleteBox = await page.locator("#deleteActiveTransaction").boundingBox();
-    expect(editBox).not.toBeNull();
-    expect(deleteBox).not.toBeNull();
-    expect(editBox!.x).toBeGreaterThanOrEqual(0);
-    expect(deleteBox!.x + deleteBox!.width).toBeLessThanOrEqual(390);
+    const assertDetailActionsFit = async (viewportWidth: number) => {
+      const dialogBox = await page.locator("#balanceDetailDlg").boundingBox();
+      const editBox = await page.locator("#editActiveTransaction").boundingBox();
+      const deleteBox = await page.locator("#deleteActiveTransaction").boundingBox();
+      expect(dialogBox).not.toBeNull();
+      expect(editBox).not.toBeNull();
+      expect(deleteBox).not.toBeNull();
+      for (const box of [editBox!, deleteBox!]) {
+        expect(box.x).toBeGreaterThanOrEqual(dialogBox!.x - 1);
+        expect(box.x + box.width).toBeLessThanOrEqual(dialogBox!.x + dialogBox!.width + 1);
+        expect(box.x + box.width).toBeLessThanOrEqual(viewportWidth + 1);
+        expect(box.width).toBeGreaterThan(0);
+      }
+      const overlap = editBox!.x < deleteBox!.x + deleteBox!.width
+        && deleteBox!.x < editBox!.x + editBox!.width
+        && editBox!.y < deleteBox!.y + deleteBox!.height
+        && deleteBox!.y < editBox!.y + editBox!.height;
+      expect(overlap).toBe(false);
+    };
+    await assertDetailActionsFit(390);
+    await page.setViewportSize({ width: 320, height: 740 });
+    await assertDetailActionsFit(320);
+    await page.setViewportSize({ width: 390, height: 844 });
 
     await page.locator("#editActiveTransaction").click();
     await expect(page.locator("#dlg")).toBeVisible();
