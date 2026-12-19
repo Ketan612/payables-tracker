@@ -91,7 +91,8 @@ test.describe.serial("transaction edit and delete — allowlisted production tes
     await Promise.allSettled(createResponseTasks);
 
     const auth = await page.evaluate(() => {
-      const raw = localStorage.getItem("sb-magxbczgrxeypryjborr-auth-token");
+      const authKey = "sb-magxbczgrxeypryjborr-auth-token";
+      const raw = sessionStorage.getItem(authKey) || localStorage.getItem(authKey);
       const session = raw ? JSON.parse(raw) : {};
       return {
         token: session.access_token || session.currentSession?.access_token || "",
@@ -189,6 +190,17 @@ test.describe.serial("transaction edit and delete — allowlisted production tes
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-dashboard-ready", "true", { timeout: 45000 });
     await openTransactionDetails(page, marker);
+
+    const typeBox = await page.locator("#typ").boundingBox();
+    const categoryBox = await page.locator("#cat").boundingBox();
+    const checkboxBox = await page.locator("#createPayable").boundingBox();
+    const checkboxTextBox = await page.locator(".create-payable-toggle span").boundingBox();
+    expect(typeBox).not.toBeNull();
+    expect(categoryBox).not.toBeNull();
+    expect(checkboxBox).not.toBeNull();
+    expect(checkboxTextBox).not.toBeNull();
+    expect(Math.abs(typeBox!.y - categoryBox!.y)).toBeLessThan(10);
+    expect(checkboxTextBox!.x).toBeGreaterThan(checkboxBox!.x + checkboxBox!.width);
 
     const editBox = await page.locator("#editActiveTransaction").boundingBox();
     const deleteBox = await page.locator("#deleteActiveTransaction").boundingBox();
@@ -301,7 +313,30 @@ test.describe.serial("transaction edit and delete — allowlisted production tes
     await expect(page.locator("html")).toHaveAttribute("data-dashboard-ready", "true", { timeout: 45000 });
 
     cashbookPage = await page.context().newPage();
-    await cashbookPage.goto(baseUrl + "/cashbook.html");
+    const authSnapshot = await page.evaluate(() => {
+      const authKey = "sb-magxbczgrxeypryjborr-auth-token";
+      const raw = sessionStorage.getItem(authKey) || localStorage.getItem(authKey) || "";
+      const session = raw ? JSON.parse(raw) : {};
+      const activityKey = session.user?.id ? "payables-tracker:last-activity:" + session.user.id : "";
+      return {
+        authKey,
+        raw,
+        activityKey,
+        activityValue: activityKey
+          ? (sessionStorage.getItem(activityKey) || localStorage.getItem(activityKey) || "")
+          : ""
+      };
+    });
+    expect(authSnapshot.raw, "Authenticated session should be available for the Cash Book tab").not.toBe("");
+    await cashbookPage.addInitScript(snapshot => {
+      try {
+        if (snapshot.raw) sessionStorage.setItem(snapshot.authKey, snapshot.raw);
+        if (snapshot.activityKey && snapshot.activityValue) {
+          sessionStorage.setItem(snapshot.activityKey, snapshot.activityValue);
+        }
+      } catch {}
+    }, authSnapshot);
+    await cashbookPage.goto(baseUrl + "/cashbook.html", { waitUntil: "domcontentloaded" });
     await expect(cashbookPage.locator("#accountSelect option")).not.toHaveCount(0, { timeout: 30000 });
     const cashAccountId = await cashbookPage.locator("#accountSelect").evaluate(select => {
       const option = [...(select as HTMLSelectElement).options]

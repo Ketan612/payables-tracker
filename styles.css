@@ -1620,3 +1620,37 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   #deleteTransactionDlg .actions { display:grid; grid-template-columns:1fr 1fr; }
   #deleteTransactionDlg .actions button { width:100%; padding-inline:8px; }
 }
+
+
+/* Form alignment and compact inline payable toggle. */
+.grid > label { align-content: start; }
+.create-payable-toggle {
+  display: flex !important;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 42px;
+  margin: 10px 0 14px;
+  padding: 10px 12px;
+  border: 1px solid #e1e9e3;
+  border-radius: 10px;
+  background: #f8fbf9;
+  color: #52665a;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1.4;
+}
+.create-payable-toggle input[type="checkbox"] {
+  display: block;
+  flex: 0 0 18px;
+  width: 18px;
+  min-width: 18px;
+  height: 18px;
+  min-height: 18px;
+  margin: 0;
+  padding: 0;
+  accent-color: #176b4d;
+}
+.create-payable-toggle span { display: block; }
+.create-payable-toggle input:disabled { opacity: .55; cursor: not-allowed; }
