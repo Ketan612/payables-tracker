@@ -2,7 +2,7 @@ name: Payables Tracker E2E
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "feature/transaction-edit-delete"]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -29,12 +29,15 @@ jobs:
 
 
   transaction-edit-delete-production-e2e:
-    # This is the only PR-triggered production write suite. It is restricted
-    # to PR #89, a dedicated test identity, and marker-scoped cleanup.
-    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 89 }}
+    # This is the only feature-branch-triggered production write suite.
+    # The branch is dedicated to PR #89 and uses marker-scoped cleanup.
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feature/transaction-edit-delete' }}
     needs: safe-regressions
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    concurrency:
+      group: transaction-edit-delete-production-e2e
+      cancel-in-progress: false
     env:
       BASE_URL: http://127.0.0.1:4173
       TEST_USER_EMAIL: ${{ secrets.TEST_USER_EMAIL }}

@@ -51,6 +51,8 @@ async function openTransactionDetails(page: Page, title: string) {
   await expect(page.locator("#balanceDetailTitle")).toContainText(title);
 }
 
+test.use({ serviceWorkers: "block" });
+
 test.describe.serial("transaction edit and delete — allowlisted production test identity", () => {
   test.beforeEach(async ({ page }) => {
     test.setTimeout(120000);
@@ -153,7 +155,10 @@ test.describe.serial("transaction edit and delete — allowlisted production tes
         readRows(request, auth.token, "cash_movements", "user_id=eq." + expectedUserId + "&transaction_id=" + inFilter + "&select=id"),
         readRows(request, auth.token, "transaction_settlements", "user_id=eq." + expectedUserId + "&transaction_id=" + inFilter + "&select=id"),
         readRows(request, auth.token, "settlements", "user_id=eq." + expectedUserId + "&transaction_id=" + inFilter + "&select=id"),
-        readRows(request, auth.token, "card_payment_allocations", "user_id=eq." + expectedUserId + "&payable_transaction_id=" + inFilter + "&select=id")
+        readRows(request, auth.token, "card_payment_allocations", "user_id=eq." + expectedUserId + "&payable_transaction_id=" + inFilter + "&select=id"),
+        readRows(request, auth.token, "mutual_adjustments", "user_id=eq." + expectedUserId + "&receivable_transaction_id=" + inFilter + "&select=id"),
+        readRows(request, auth.token, "mutual_adjustments", "user_id=eq." + expectedUserId + "&payable_transaction_id=" + inFilter + "&select=id"),
+        readRows(request, auth.token, "recurring_payment_occurrences", "user_id=eq." + expectedUserId + "&generated_transaction_id=" + inFilter + "&select=id")
       ]);
       const remainingCount = checks.reduce((sum, result) => sum + result.length, 0);
       if (remainingCount) {
