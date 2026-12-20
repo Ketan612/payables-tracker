@@ -1858,12 +1858,34 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* The actions mount is a wrapper; the nested .transaction-header-actions
+   owns the grid. Do not turn this wrapper into a grid itself or its only
+   child is constrained to one half of the available width. */
 #balanceDetailDlg #balanceDetailHeaderActions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: block;
   width: 100%;
   min-width: 0;
+}
+#balanceDetailDlg #balanceDetailHeaderActions > .transaction-header-actions {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 9px;
+}
+#balanceDetailDlg #balanceDetailHeaderActions .transaction-action {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 10px 8px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+#balanceDetailDlg #balanceDetailHeaderActions .transaction-action-info {
+  grid-column: 1 / -1;
 }
 #balanceDetailDlg #balanceDetailHeaderActions button {
   width: 100%;
@@ -1875,7 +1897,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   overflow-wrap: anywhere;
 }
 @media (max-width: 359px) {
-  #balanceDetailDlg #balanceDetailHeaderActions {
+  #balanceDetailDlg #balanceDetailHeaderActions > .transaction-header-actions {
     grid-template-columns: minmax(0, 1fr);
   }
 }
