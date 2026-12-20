@@ -244,11 +244,26 @@ test.describe.serial("transaction edit and delete — allowlisted production tes
       expect(dialogBox).not.toBeNull();
       expect(editBox).not.toBeNull();
       expect(deleteBox).not.toBeNull();
-      for (const box of [editBox!, deleteBox!]) {
+      const actionsMount = page.locator("#balanceDetailHeaderActions");
+      const actionsGrid = page.locator("#balanceDetailHeaderActions > .transaction-header-actions");
+      const mountBox = await actionsMount.boundingBox();
+      const gridBox = await actionsGrid.boundingBox();
+      expect(mountBox).not.toBeNull();
+      expect(gridBox).not.toBeNull();
+      expect(Math.abs(gridBox!.width - mountBox!.width)).toBeLessThanOrEqual(2);
+      for (const [locator, box] of [
+        [page.locator("#editActiveTransaction"), editBox!],
+        [page.locator("#deleteActiveTransaction"), deleteBox!]
+      ] as const) {
         expect(box.x).toBeGreaterThanOrEqual(dialogBox!.x - 1);
         expect(box.x + box.width).toBeLessThanOrEqual(dialogBox!.x + dialogBox!.width + 1);
         expect(box.x + box.width).toBeLessThanOrEqual(viewportWidth + 1);
         expect(box.width).toBeGreaterThan(0);
+        const textFits = await locator.evaluate(el => {
+          const node = el as HTMLElement;
+          return node.scrollWidth <= node.clientWidth + 1;
+        });
+        expect(textFits).toBe(true);
       }
       const overlap = editBox!.x < deleteBox!.x + deleteBox!.width
         && deleteBox!.x < editBox!.x + editBox!.width
