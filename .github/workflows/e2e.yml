@@ -2,7 +2,7 @@ name: Payables Tracker E2E
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "feature/transaction-edit-delete"]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -26,6 +26,71 @@ jobs:
       - run: npm install
       - name: Run isolated parser, capture, and Cash Book regression tests
         run: node --test tests/sms-parser.test.mjs tests/sms-ai-extraction.test.mjs tests/sms-event-traceability.test.mjs tests/sms-review-reconciliation.test.mjs tests/smart-particulars-flow.test.mjs tests/daily-particulars-immediate-save.test.mjs tests/cashbook-realtime.test.mjs
+
+
+  transaction-edit-delete-production-e2e:
+    # This is the only production write suite for PR #89; it accepts either
+    # a PR update or a push to the dedicated feature branch.
+    if: ${{ (github.event_name == 'pull_request' && github.event.pull_request.number == 89) || (github.event_name == 'push' && github.ref == 'refs/heads/feature/transaction-edit-delete') }}
+    needs: safe-regressions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    concurrency:
+      group: transaction-edit-delete-production-e2e
+      cancel-in-progress: false
+    env:
+      BASE_URL: http://127.0.0.1:4173
+      TEST_USER_EMAIL: ${{ secrets.TEST_USER_EMAIL }}
+      TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+      SUPABASE_URL: https://magxbczgrxeypryjborr.supabase.co
+      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - name: Validate the allowlisted production test identity and project
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$TEST_USER_EMAIL"
+          test -n "$TEST_USER_PASSWORD"
+          test -n "$SUPABASE_ANON_KEY"
+          normalized_email="$(printf '%s' "$TEST_USER_EMAIL" | tr '[:upper:]' '[:lower:]' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+          if [[ "$normalized_email" != "ketansoni1206@gmail.com" ]]; then
+            echo "Refusing production E2E writes: test identity is not allowlisted"
+            exit 1
+          fi
+          test "$SUPABASE_URL" = "https://magxbczgrxeypryjborr.supabase.co"
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Serve the PR source locally
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m http.server 4173 --bind 127.0.0.1 > /tmp/payables-e2e-server.log 2>&1 &
+          echo $! > /tmp/payables-e2e-server.pid
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:4173/ >/dev/null; then
+              echo "Local PR app server is ready"
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/payables-e2e-server.log
+          exit 1
+      - name: Run transaction edit/delete browser journeys with mandatory cleanup
+        run: npx playwright test tests/e2e/transaction-edit-delete.spec.ts --project=chromium
+      - name: Upload Playwright diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: transaction-edit-delete-playwright-diagnostics
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
 
   sms-capture-test:
     outputs:
@@ -121,7 +186,7 @@ jobs:
     env:
       TEST_USER_EMAIL: ${{ secrets.TEST_USER_EMAIL }}
       TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
-      SUPABASE_URL: https://magxbczgrxeyprjyborr.supabase.co
+      SUPABASE_URL: https://magxbczgrxeypryjborr.supabase.co
       SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
     steps:
       - uses: actions/checkout@v4
@@ -156,7 +221,7 @@ jobs:
           fi
           echo "CONFIG CHECK PASSED: TEST_USER_EMAIL matches the allowlisted test identity"
 
-          if [[ "$normalized_url" != "https://magxbczgrxeyprjyborr.supabase.co" ]]; then
+          if [[ "$normalized_url" != "https://magxbczgrxeypryjborr.supabase.co" ]]; then
             echo "CONFIG CHECK FAILED: SUPABASE_URL is not the allowlisted production project"
             exit 1
           fi
@@ -186,6 +251,7 @@ jobs:
       - name: Run production read-only browser smoke
         run: npx playwright test tests/e2e/production-readonly-smoke.spec.ts --project=chromium
 
-# General multi-table write journeys remain disabled against production until cleanup is complete.
-# A separate, narrowly allowlisted production test writes one temporary bank-account row
-# for ketansoni1206@gmail.com and fails unless finally-cleanup is verified.
+# General multi-table write journeys remain disabled against production.
+# PR #89 has a narrowly allowlisted transaction edit/delete suite that creates
+# marker-scoped test records only and verifies aggregate cleanup after every test.
+# The separate manual write-cleanup workflow continues to test one temporary bank-account row.

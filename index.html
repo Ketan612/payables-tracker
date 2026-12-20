@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#101827">
-  <link rel="stylesheet" href="styles.css?v=dashboard-redesign-20261120-2">
+  <link rel="stylesheet" href="styles.css?v=transaction-detail-actions-20261220-1">
   <title>Payables Tracker</title>
 
   <link rel="manifest" href="./manifest.json">
@@ -178,7 +178,7 @@
     <section class="panel" id="payables-section">
       <div class="head">
         <h2>Payables</h2>
-        <button id="add">＋ Add payable</button>
+        <button id="add">＋ Add transaction</button>
       </div>
       <div class="filters">
         <select id="monthF">
@@ -287,7 +287,8 @@
 <!-- Add/edit payable dialog -->
   <dialog id="dlg">
     <form id="form">
-      <h2 id="ft">Add payable</h2>
+      <h2 id="ft">Add transaction</h2>
+      <p id="transactionEditHint" class="transaction-edit-hint" hidden></p>
       <input id="id" type="hidden">
       <label>Description<input id="desc" required></label>
       <div class="grid">
@@ -367,9 +368,9 @@
       
         <div class="divider"></div>
       
-        <label>
+        <label class="create-payable-toggle" for="createPayable">
           <input type="checkbox" id="createPayable">
-          Create a payable for this transaction
+          <span>Create a payable for this transaction</span>
         </label>
       
         <div id="payableFields" hidden>
@@ -559,6 +560,23 @@
       </div>
     </div>
   </dialog>
+
+  <dialog id="deleteTransactionDlg" class="transaction-delete-dialog" aria-labelledby="deleteTransactionTitle">
+    <div>
+      <div class="delete-dialog-icon" aria-hidden="true">!</div>
+      <h2 id="deleteTransactionTitle">Delete transaction?</h2>
+      <p id="deleteTransactionSummary" class="delete-transaction-summary"></p>
+      <p class="delete-transaction-warning">
+        This permanently removes the selected expense and its exclusively linked unpaid payable and participant records. Shared payment allocations, settlement history and unrelated Cash Book movements are protected. If a dependency cannot be proven safe to remove, deletion will be blocked.
+      </p>
+      <p id="deleteTransactionFeedback" class="delete-feedback" role="status" aria-live="polite"></p>
+      <div class="actions">
+        <button type="button" class="secondary" id="cancelDeleteTransaction">Keep transaction</button>
+        <button type="button" class="danger-button" id="confirmDeleteTransaction">Delete transaction</button>
+      </div>
+    </div>
+  </dialog>
+
     <!-- Transaction Information dialog -->
     <dialog id="transactionInfoDlg">
       <div>

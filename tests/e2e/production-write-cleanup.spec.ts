@@ -2,7 +2,7 @@ import { test, expect, APIRequestContext } from "@playwright/test";
 
 const expectedEmail = "ketansoni1206@gmail.com";
 const expectedUserId = "4c4d16c8-9e68-43fe-981e-d3237bcbc820";
-const expectedProjectUrl = "https://magxbczgrxeyprjyborr.supabase.co";
+const expectedProjectUrl = "https://magxbczgrxeypryjborr.supabase.co";
 const supabaseUrl = process.env.SUPABASE_URL ?? "";
 const email = (process.env.TEST_USER_EMAIL ?? "").trim().toLowerCase();
 const password = process.env.TEST_USER_PASSWORD ?? "";
