@@ -5,6 +5,8 @@
   let installBanner = null;
   let updateBanner = null;
   let refreshing = false;
+  let activeRegistration = null;
+  let lastUpdateCheck = 0;
   const hadControllerAtPageStart = Boolean(navigator.serviceWorker.controller);
 
   const addBannerStyles = () => {
@@ -22,7 +24,7 @@
     document.head.appendChild(style);
   };
 
-  const makeBanner = (message, actionLabel, onAction, dismissLabel = "Not now") => {
+  const makeBanner = (message, actionLabel, onAction, dismissLabel = "Not now", onDismiss = () => {}) => {
     addBannerStyles();
     const banner = document.createElement("aside");
     banner.className = "payables-pwa-banner";
@@ -48,7 +50,7 @@
     dismiss.type = "button";
     dismiss.className = "payables-pwa-dismiss";
     dismiss.textContent = dismissLabel;
-    dismiss.addEventListener("click", () => banner.remove());
+    dismiss.addEventListener("click", () => { banner.remove(); onDismiss(); });
     actions.appendChild(dismiss);
 
     banner.append(copy, actions);
@@ -88,12 +90,13 @@
   const showUpdatePrompt = (registration) => {
     if (updateBanner || !registration.waiting) return;
     updateBanner = makeBanner(
-      { title: "Update available", detail: "A newer version of Payables Tracker is ready. Your saved data stays in your account." },
-      "Update now",
+      { title: "Latest version available", detail: "A newer version of Payables Tracker is ready. Get it now to refresh the app." },
+      "Get it",
       () => {
         registration.waiting?.postMessage({ type: "SKIP_WAITING" });
       },
-      "Later"
+      "Later",
+      () => { updateBanner = null; }
     );
   };
 
@@ -112,7 +115,8 @@
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("./sw.js", { scope: "./" })
       .then((registration) => {
-        registration.update().catch(() => {});
+        activeRegistration = registration;
+        checkForUpdates(true);
         if (registration.waiting && navigator.serviceWorker.controller) showUpdatePrompt(registration);
 
         registration.addEventListener("updatefound", () => {
@@ -132,6 +136,25 @@
       setTimeout(showInstallPrompt, 1200);
     }
   });
+
+  const checkForUpdates = (force = false) => {
+    if (!activeRegistration) return;
+    const now = Date.now();
+    if (!force && now - lastUpdateCheck < 60_000) return;
+    lastUpdateCheck = now;
+    activeRegistration.update().catch(() => {});
+    if (activeRegistration.waiting && navigator.serviceWorker.controller) {
+      showUpdatePrompt(activeRegistration);
+    }
+  };
+
+  // Installed PWAs can remain open for long periods. Re-check when the user
+  // returns to the app so deployments are surfaced without a manual refresh.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") checkForUpdates();
+  });
+  window.addEventListener("focus", () => checkForUpdates());
+  window.addEventListener("pageshow", () => checkForUpdates());
 
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     // First-time control should not interrupt the page. Reload only when an
